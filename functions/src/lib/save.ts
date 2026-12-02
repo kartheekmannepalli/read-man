@@ -129,12 +129,12 @@ export async function processSave(
     if (res.status === 403 || res.status === 429) res = await get(HONEST_UA);
     if (res.status === 401 || res.status === 402) {
       return {
-        outcome: { status: 'external', error: 'Needs a login or subscription. Opens on the site.', meta: fallbackMeta },
+        outcome: { status: 'external', error: 'Needs a login or subscription. Tap Read to open the site.', meta: fallbackMeta },
       };
     }
     if (res.status === 403 || res.status === 429) {
       return {
-        outcome: { status: 'blocked', error: 'This site blocks automated readers. Open the original to read it.', meta: fallbackMeta },
+        outcome: { status: 'blocked', error: 'This site blocks automated readers. Tap Read to open the site.', meta: fallbackMeta },
       };
     }
     if (!res.ok) return { outcome: { status: 'failed', error: `The site answered with an error (${res.status}).` } };
@@ -155,14 +155,14 @@ export async function processSave(
   if (ex.markedPaywalled) {
     const error =
       outlet?.paywall === 'metered'
-        ? `${outlet.name} limits free articles. Opens on the site, where your own free reads or subscription apply.`
-        : 'This page is for subscribers. Opens on the site.';
+        ? `${outlet.name} limits free articles. Tap Read to open it with your own free reads or subscription.`
+        : 'This page is for subscribers. Tap Read to open the site.';
     return { outcome: { status: 'external', error, meta } };
   }
   // A short extract from a free site usually means a preview or a page we couldn't read well.
   // Metered outlets skip this check: their unmarked short pieces are just short.
   if (ex.textLength < MIN_TEXT_CHARS && outlet?.paywall !== 'metered') {
-    return { outcome: { status: 'external', error: 'Only a preview could be read here. Opens on the site.', meta } };
+    return { outcome: { status: 'external', error: 'Only a preview could be saved. Tap Read to open the site.', meta } };
   }
 
   const { stored, paths } = await storeImages(bucket, articleId, ex.images);

@@ -4,11 +4,15 @@ import { getAuth } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { requestSave } from './lib/save';
+import { checkFrameable } from './lib/frame';
 
 export interface ApiDeps {
   db: Firestore;
   ownerUid: () => string;
 }
+
+/** Where the app is served; a page may allow framing only from these. */
+const APP_ORIGINS = ['https://read-man.web.app', 'https://read-man.firebaseapp.com'];
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -80,6 +84,16 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps) {
         throw new HttpError(400, (e as Error).message || 'Invalid URL.');
       }
       res.status(202).json(result);
+      return;
+    }
+    // GET /api/frameable?url=…: can the in-app viewer show this page, or must it open outside?
+    if (path === '/frameable' && req.method === 'GET') {
+      await authenticate(req, deps);
+      const url = String(req.query.url || '');
+      if (!url) throw new HttpError(400, 'Send a "url".');
+      const origins = [`https://${req.get('x-forwarded-host') || req.get('host') || ''}`, ...APP_ORIGINS].filter((o) => o !== 'https://');
+      res.set('Cache-Control', 'private, max-age=86400');
+      res.status(200).json({ frameable: await checkFrameable(url, origins) });
       return;
     }
     throw new HttpError(404, 'Not found.');

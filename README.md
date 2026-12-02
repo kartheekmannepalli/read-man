@@ -96,6 +96,14 @@ not imported from a ratings service. See [seed/README.md](seed/README.md).
   - Under ~800 characters of text from a non-metered outlet is also `external`.
   - A 403/429 is retried once with an honest `ReadMan` user agent; if the site
     still refuses, the item is `blocked` ("open the original") rather than paywalled.
+- **Reading "Read on site" items without leaving the app.** Tapping one asks
+  `GET /api/frameable?url=` (owner only; reads response headers, stores nothing)
+  whether the site allows embedding. If it does, the page opens in a full-screen
+  viewer inside Read Man (Close, Mark finished, open in browser). If it doesn't, the
+  installed app navigates in place, so Android (TWA/WebAPK), iPhone and desktop open
+  it in the app's own browser view with a close button back to Read Man, using your
+  own sign-ins and meter; on return the Reading list asks "Done with …?". In a plain
+  browser tab it opens a new tab. No native change, so the APK needs no rebuild.
 - Metered outlets rank lower in the edition so free-to-read articles fill most picks.
 - Failed saves show the reason and a **Retry** button, which just sets the
   status back to `pending`.
