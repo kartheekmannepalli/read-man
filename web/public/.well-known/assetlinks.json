@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.web.readman",
+      "sha256_cert_fingerprints": [
+        "6D:9A:FF:90:CD:BE:D3:47:3A:2B:92:EF:61:86:37:20:87:61:B9:D1:E2:66:96:78:52:52:3F:DF:F7:2B:A0:7F"
+      ]
+    }
+  }
+]
