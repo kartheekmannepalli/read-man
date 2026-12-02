@@ -131,3 +131,31 @@ export async function markRead(uid: string, articleId: string, done: boolean, op
     await setDoc(doc(db, 'users', uid, 'saved', articleId), { readAt: done ? serverTimestamp() : deleteField() }, { merge: true });
   }
 }
+
+const frameCache = new Map<string, boolean>();
+/** Ask the backend whether a page allows being shown in the in-app viewer. Cached per site. */
+export async function canFrame(url: string): Promise<boolean> {
+  let host: string;
+  try {
+    host = new URL(url).host;
+  } catch {
+    return false;
+  }
+  if (frameCache.has(host)) return frameCache.get(host)!;
+  if (!navigator.onLine) return false;
+  try {
+    const { auth } = await firebase();
+    await auth.authStateReady();
+    const user = auth.currentUser;
+    if (!user) return false;
+    const res = await fetch(`/api/frameable?url=${encodeURIComponent(url)}`, {
+      headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    const ok = res.ok && (await res.json()).frameable === true;
+    frameCache.set(host, ok);
+    return ok;
+  } catch {
+    return false;
+  }
+}

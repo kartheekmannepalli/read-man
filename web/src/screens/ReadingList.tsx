@@ -1,4 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { SiteViewer } from '../components/SiteViewer';
+import { openOnSite, takePendingFinish } from '../onsite';
 import type { SavedEntry } from '../hooks';
 import { useSavedState } from '../saved-context';
 import { markRead, retrySave, saveLink, setArchived, unsaveArticle } from '../data';
@@ -48,6 +50,27 @@ export function ReadingList({ uid, onOpen }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const [view, setView] = useState<View>('unread');
   const [q, setQ] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  // Back from reading an article in the app's browser view: offer to mark it finished.
+  const [askFinish, setAskFinish] = useState<string | null>(() => takePendingFinish());
+  useEffect(() => {
+    const onShow = () => {
+      const id = takePendingFinish();
+      if (id) setAskFinish(id);
+    };
+    addEventListener('pageshow', onShow);
+    return () => removeEventListener('pageshow', onShow);
+  }, []);
+
+  async function openSite(s: SavedEntry) {
+    setOpening(s.id);
+    try {
+      await openOnSite(s.id, s.url, () => setViewing(s.id));
+    } finally {
+      setOpening(null);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -81,6 +104,8 @@ export function ReadingList({ uid, onOpen }: Props) {
     ? items.filter((s) => query.split(/\s+/).every((w) => haystack(s).includes(w)))
     : items.filter((s) => viewOf(s) === view);
   const withHighlights = items.filter((s) => s.highlights?.length);
+  const viewed = viewing ? items.find((s) => s.id === viewing) : undefined;
+  const asked = askFinish ? items.find((s) => s.id === askFinish && !s.readAt) : undefined;
 
   return (
     <main className="app list">
@@ -108,6 +133,33 @@ export function ReadingList({ uid, onOpen }: Props) {
       </form>
       {err && <p className="error">{err}</p>}
       {note && <p className="field-hint">{note}</p>}
+      {asked && (
+        <div className="finish-prompt" role="status">
+          <span>Done with “{asked.title || hostOf(asked.url)}”?</span>
+          <button
+            className="btn-text"
+            onClick={() => {
+              markRead(uid, asked.id, true, { saved: true });
+              setAskFinish(null);
+            }}
+          >
+            Mark finished
+          </button>
+          <button className="btn-text muted-btn" onClick={() => setAskFinish(null)}>
+            Not yet
+          </button>
+        </div>
+      )}
+      {viewed && (
+        <SiteViewer
+          url={viewed.url}
+          title={viewed.title || hostOf(viewed.url)}
+          outlet={viewed.outlet || hostOf(viewed.url)}
+          finished={!!viewed.readAt}
+          onToggleFinished={() => markRead(uid, viewed.id, !viewed.readAt, { saved: true })}
+          onClose={() => setViewing(null)}
+        />
+      )}
 
       {saved.status === 'loading' && <div className="skeleton" style={{ marginTop: 16 }} />}
       {saved.status === 'error' && <p className="error">{saved.error.message}</p>}
@@ -151,7 +203,7 @@ export function ReadingList({ uid, onOpen }: Props) {
       )}
       <div className="list">
         {shown.map((s) => (
-          <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
+          <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} onOpenSite={openSite} opening={opening === s.id} />
         ))}
       </div>
 
@@ -166,7 +218,21 @@ export function ReadingList({ uid, onOpen }: Props) {
   );
 }
 
-function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: (id: string) => void; offline: boolean }) {
+function Row({
+  s,
+  uid,
+  onOpen,
+  offline,
+  onOpenSite,
+  opening,
+}: {
+  s: SavedEntry;
+  uid: string;
+  onOpen: (id: string) => void;
+  offline: boolean;
+  onOpenSite: (s: SavedEntry) => void;
+  opening: boolean;
+}) {
   const title = s.title || hostOf(s.url);
   const ready = s.status === 'ready';
   const progress = !s.readAt && s.progress && s.progress > 0.02 ? s.progress : 0;
@@ -181,6 +247,10 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
       <div className="list-main">
         {ready ? (
           <button className="list-open" onClick={() => onOpen(s.id)}>
+            <h3>{title}</h3>
+          </button>
+        ) : onSite ? (
+          <button className="list-open" onClick={() => onOpenSite(s)}>
             <h3>{title}</h3>
           </button>
         ) : (
@@ -203,9 +273,9 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
         {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}
         {onSite && (
           <div className="list-onsite">
-            <a className="btn-text" href={s.url} target="_blank" rel="noopener noreferrer">
-              Open on {s.outlet || hostOf(s.url)} ↗
-            </a>
+            <button className="btn-text" onClick={() => onOpenSite(s)} disabled={opening}>
+              {opening ? 'Opening…' : 'Read'}
+            </button>
             <button className="btn-text muted-btn" onClick={() => markRead(uid, s.id, !s.readAt, { saved: true })}>
               {s.readAt ? 'Mark unread' : 'Mark finished'}
             </button>

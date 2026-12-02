@@ -72,3 +72,9 @@ describe('POST /api/save', () => {
     expect((await call({ path: '/api/nope' })).code).toBe(404);
   });
 });
+
+describe('GET /api/frameable', () => {
+  it('needs auth and a url', async () => {
+    expect((await call({ method: 'GET', path: '/api/frameable' })).code).toBe(401);
+  });
+});
