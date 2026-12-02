@@ -106,23 +106,27 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
 
       {ed && (
         <>
-          <div className="section-label">
-            <span>Today’s picks</span>
-          </div>
-          <div className="cards">
-            {ed.picks.map((a) => (
-              <ArticleCard
-                key={a.id}
-                article={a}
-                why={ed.edition.why?.[a.id]}
-                saved={savedIds.has(a.id)}
-                onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
-                onToggleSave={toggleSave}
-                read={readIds.has(a.id)}
-                onToggleRead={toggleRead}
-              />
-            ))}
-          </div>
+          {groupByRegion(ed.picks).map((g) => (
+            <section key={g.label}>
+              <div className="section-label">
+                <span>{g.label}</span>
+              </div>
+              <div className="cards">
+                {g.items.map((a) => (
+                  <ArticleCard
+                    key={a.id}
+                    article={a}
+                    why={ed.edition.why?.[a.id]}
+                    saved={savedIds.has(a.id)}
+                    onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
+                    onToggleSave={toggleSave}
+                    read={readIds.has(a.id)}
+                    onToggleRead={toggleRead}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
 
           {ed.challenge.length > 0 && (
             <>
@@ -158,4 +162,18 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
       )}
     </main>
   );
+}
+
+const REGION_LABEL: Record<string, string> = { US: 'US', India: 'India', World: 'World' };
+
+/** Older editions (no region on articles) stay one "Today's picks" list. */
+function groupByRegion<T extends { region?: string }>(picks: T[]): { label: string; items: T[] }[] {
+  if (!picks.some((a) => a.region)) return [{ label: 'Today’s picks', items: picks }];
+  const order = ['US', 'India', 'World'];
+  const groups = new Map<string, T[]>();
+  for (const a of picks) {
+    const k = a.region && order.includes(a.region) ? a.region : 'World';
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  }
+  return order.filter((k) => groups.has(k)).map((k) => ({ label: REGION_LABEL[k], items: groups.get(k)! }));
 }

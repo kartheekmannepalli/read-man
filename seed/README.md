@@ -10,8 +10,16 @@ Each outlet has:
 - `bias` – `Left`, `Lean Left`, `Center`, `Lean Right` or `Right`.
 - `paywall` – `none`, `metered` or `hard`. Hard-paywalled outlets are dropped by
   the ranker and never saved.
-- `feeds` – RSS/Atom URLs. A `topic` marks a section feed; general feeds are
+- `region` – home region: `US`, `India` or `World` (international outlets).
+- `feeds` – RSS/Atom URLs. A feed `region` marks a section that is clearly about
+  one region (e.g. a World section of a US paper). A `topic` marks a section feed; general feeds are
   tagged by keyword matching instead.
+
+**Bias is rated on the outlet's home spectrum.** Indian outlets are rated on
+India's political spectrum (roughly: closer to the BJP and Hindu nationalism is
+Right, closer to the opposition and secular left is Left), not the US one. The
+reader sets a separate leaning for Indian politics, and "Outside your bubble"
+uses the leaning for the outlet's region.
 
 **About the bias ratings.** These are a hand-assigned, outlet-level starting
 point written for this project, not imported from AllSides, Ad Fontes or any

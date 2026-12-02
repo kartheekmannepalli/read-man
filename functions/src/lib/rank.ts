@@ -1,6 +1,10 @@
 import {
   biasSide,
+  classifyRegion,
   classifyTopic,
+  REGIONS,
+  totalPicks,
+  type Region,
   oppositeSides,
   type Article,
   type Candidate,
@@ -37,6 +41,8 @@ export interface Scored {
   candidate: Candidate;
   outlet: Outlet;
   topic: Topic | null;
+  /** What the story is about. */
+  region: Region;
   topicMatch: boolean;
   ageHours: number;
   clusterId: string;
@@ -134,6 +140,7 @@ function toArticle(s: Scored): Article {
     outletDomain: s.outlet.domain,
     bias: s.outlet.bias,
     topic: s.topic,
+    region: s.region,
     publishedAt: c.publishedAt,
     minutes: c.words ? Math.max(1, Math.round(c.words / WORDS_PER_MINUTE)) : null,
     paywalled: s.outlet.paywall === 'hard',
@@ -197,12 +204,15 @@ export function prepare(cands: Candidate[], outlets: Map<string, Outlet>, prefs:
 
   const wanted = new Set<Topic>(prefs.topics);
   const scored: Scored[] = kept.map((c) => {
-    const topic = c.feedTopic ?? classifyTopic(`${c.title} ${c.dek}`);
+    const text = `${c.title} ${c.dek}`;
+    const topic = c.feedTopic ?? classifyTopic(text);
     const clusterId = clusters.get(c.id)!;
+    const outlet = outlets.get(c.outletDomain)!;
     const base = {
       candidate: c,
-      outlet: outlets.get(c.outletDomain)!,
+      outlet,
       topic,
+      region: classifyRegion(text, outlet.region ?? 'US', c.feedRegion),
       topicMatch: topic !== null && wanted.has(topic),
       ageHours: (now.getTime() - Date.parse(c.publishedAt)) / 3_600_000,
       clusterId,
@@ -216,7 +226,18 @@ export function prepare(cands: Candidate[], outlets: Map<string, Outlet>, prefs:
 
 /** Items from the other side of the reader's leaning. */
 export function isOpposite(s: Scored, prefs: Prefs): boolean {
-  return oppositeSides(prefs.leaning).includes(biasSide(s.outlet.bias) as -1 | 1);
+  return oppositeSides(leaningFor(s, prefs)).includes(biasSide(s.outlet.bias) as -1 | 1);
+}
+
+/** Bias ratings are on the outlet's home spectrum, so compare with the reader's leaning for that country. */
+function leaningFor(s: Scored, prefs: Prefs) {
+  return s.outlet.region === 'India' ? (prefs.leaningIndia ?? 'Center') : prefs.leaning;
+}
+
+/** Side of the reader's bubble an item is "outside" on: -1 left, 1 right. */
+function oppositeSideOf(s: Scored, prefs: Prefs): -1 | 1 | null {
+  const side = biasSide(s.outlet.bias);
+  return side !== 0 && oppositeSides(leaningFor(s, prefs)).includes(side as -1 | 1) ? (side as -1 | 1) : null;
 }
 
 /**
@@ -226,17 +247,42 @@ export function isOpposite(s: Scored, prefs: Prefs): boolean {
  */
 export function selectEdition(scored: Scored[], prefs: Prefs, opts: { preferMatch?: boolean } = {}): RankResult {
   const preferMatch = opts.preferMatch ?? true;
-  const n = prefs.picksPerDay;
+  const mix = prefs.regions;
+  const n = mix ? totalPicks(mix) : prefs.picksPerDay;
   const caps: Caps = { outlet: new Map(), cluster: new Map(), topic: new Map() };
-  const first = preferMatch ? scored.filter((s) => s.topicMatch) : scored;
-  let picks = select(first, n, caps, prefs.topics.length >= 3 ? MAX_PER_TOPIC : Infinity);
+  const topicCap = prefs.topics.length >= 3 ? MAX_PER_TOPIC : Infinity;
+  const ordered = preferMatch ? [...scored.filter((s) => s.topicMatch), ...scored.filter((s) => !s.topicMatch)] : scored;
+  let picks: Scored[] = [];
+  const taken = () => new Set(picks.map((p) => p.candidate.id));
+
+  // Region quotas first (e.g. 2 US, 2 India, 1 World). Topic caps count per region.
+  if (mix) {
+    for (const region of REGIONS) {
+      const want = mix[region] ?? 0;
+      if (!want) continue;
+      const pool = ordered.filter((s) => s.region === region);
+      const regionCaps = { ...caps, topic: new Map<string, number>() };
+      let got = select(pool, want, regionCaps, topicCap);
+      if (got.length < want) {
+        const t = new Set(got.map((p) => p.candidate.id));
+        got = got.concat(select(pool.filter((s) => !t.has(s.candidate.id)), want - got.length, regionCaps, Infinity));
+      }
+      picks = picks.concat(got);
+    }
+  }
+
+  // Fill any shortfall (or the whole edition, without a mix) by score.
   if (picks.length < n) {
-    const taken = new Set(picks.map((p) => p.candidate.id));
-    picks = picks.concat(select(first.filter((s) => !taken.has(s.candidate.id)), n - picks.length, caps, Infinity));
+    const first = preferMatch ? ordered.filter((s) => s.topicMatch) : ordered;
+    for (const s of picks) bump(caps.topic, s.topic ?? '-');
+    picks = picks.concat(select(first.filter((s) => !taken().has(s.candidate.id)), n - picks.length, caps, mix ? Infinity : topicCap));
   }
   if (picks.length < n) {
-    const taken = new Set(picks.map((p) => p.candidate.id));
-    picks = picks.concat(select(scored.filter((s) => !taken.has(s.candidate.id)), n - picks.length, caps, Infinity));
+    const first = preferMatch ? ordered.filter((s) => s.topicMatch) : ordered;
+    picks = picks.concat(select(first.filter((s) => !taken().has(s.candidate.id)), n - picks.length, caps, Infinity));
+  }
+  if (picks.length < n) {
+    picks = picks.concat(select(scored.filter((s) => !taken().has(s.candidate.id)), n - picks.length, caps, Infinity));
   }
 
   // Challenge pass: best items from the other side of the user's leaning.
@@ -244,13 +290,12 @@ export function selectEdition(scored: Scored[], prefs: Prefs, opts: { preferMatc
   const pickedIds = new Set(picks.map((p) => p.candidate.id));
   const challenge: Scored[] = [];
   if (prefs.challenge > 0) {
-    const sides = oppositeSides(prefs.leaning);
-    const pool = scored.filter((s) => !pickedIds.has(s.candidate.id) && isOpposite(s, prefs));
-    const bySide = (side: number) => pool.filter((s) => biasSide(s.outlet.bias) === side);
-    if (sides.length === 2 && prefs.challenge === 2) {
+    const pool = scored.filter((s) => !pickedIds.has(s.candidate.id) && oppositeSideOf(s, prefs) !== null);
+    const sidesWanted = new Set(pool.map((s) => oppositeSideOf(s, prefs)));
+    if (sidesWanted.size === 2 && prefs.challenge === 2) {
       // Center reader: one from each side.
-      for (const side of sides) {
-        const best = bySide(side)[0];
+      for (const side of [-1, 1] as const) {
+        const best = pool.find((s) => oppositeSideOf(s, prefs) === side);
         if (best) challenge.push(best);
       }
     } else {
@@ -263,6 +308,10 @@ export function selectEdition(scored: Scored[], prefs: Prefs, opts: { preferMatc
       }
     }
   }
+
+  // Present picks grouped by region (US, India, World), best first within each.
+  const regionOrder = (r: Region) => REGIONS.indexOf(r);
+  if (mix) picks.sort((a, b) => regionOrder(a.region) - regionOrder(b.region) || b.score - a.score);
 
   return {
     picks: picks.map((s) => ({ article: toArticle(s), why: s.why ?? whyMain(s), score: round(s.score) })),

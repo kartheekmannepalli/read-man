@@ -7,8 +7,8 @@ const html = readFileSync(new URL('./fixtures/article.html', import.meta.url), '
 const paywalled = readFileSync(new URL('./fixtures/article-paywalled.html', import.meta.url), 'utf8');
 
 const outlets = new Map<string, Outlet>([
-  ['example.com', { domain: 'example.com', name: 'Example News', bias: 'Center', paywall: 'none', feeds: [] }],
-  ['wsj.com', { domain: 'wsj.com', name: 'WSJ', bias: 'Lean Right', paywall: 'hard', feeds: [] }],
+  ['example.com', { domain: 'example.com', name: 'Example News', bias: 'Center', paywall: 'none', region: 'US', feeds: [] }],
+  ['wsj.com', { domain: 'wsj.com', name: 'WSJ', bias: 'Lean Right', paywall: 'hard', region: 'US', feeds: [] }],
 ]);
 
 function fakeBucket() {

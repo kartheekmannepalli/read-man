@@ -15,6 +15,8 @@ export interface LlmItem {
   dek: string;
   outlet: string;
   bias: string | null;
+  /** What the story is about: US, India or World. Indian outlets' bias is on India's spectrum. */
+  region?: string;
   /** Shortlisted for the "outside your bubble" pass. */
   challenge: boolean;
 }
@@ -26,7 +28,7 @@ export interface LlmScore {
 
 const SYSTEM = `You help pick a short, high-quality morning news edition for one reader.
 
-You get a list of news items (headline, dek, outlet, outlet bias). Rate each item's quality from 0 to 10:
+You get a list of news items (headline, dek, outlet, outlet bias, region). The reader follows US, Indian and world news; an Indian outlet's bias is rated on India's political spectrum, not the US one. Rate each item's quality from 0 to 10:
 - High: substantive original reporting, clear explainers, careful analysis, and well-argued opinion that engages the other side.
 - Low: outrage or rage-bait framing, clickbait, thin rewrites of other outlets, live blogs, listicles, celebrity gossip, product promotions.
 Judge quality and importance, not whether the reader would agree. Items marked "challenge": true come from the other side of the reader's politics; for those, reward pieces that make a reasoned case a thoughtful person could learn from.
@@ -59,7 +61,7 @@ export interface LlmResult {
 export async function scoreWithHaiku(
   apiKey: string,
   items: LlmItem[],
-  reader: { topics: Topic[]; leaning: Leaning },
+  reader: { topics: Topic[]; leaning: Leaning; leaningIndia?: Leaning },
 ): Promise<LlmResult> {
   const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2 });
   // Short ids keep the prompt and the output small.
@@ -70,6 +72,7 @@ export async function scoreWithHaiku(
     dek: x.dek.slice(0, 240),
     outlet: x.outlet,
     bias: x.bias ?? 'unrated',
+    ...(x.region ? { region: x.region } : {}),
     ...(x.challenge ? { challenge: true } : {}),
   }));
 
@@ -84,7 +87,7 @@ export async function scoreWithHaiku(
         content: [
           {
             type: 'text',
-            text: `Reader profile\nTopics they follow: ${reader.topics.join(', ')}\nTheir political leaning: ${reader.leaning}`,
+            text: `Reader profile\nTopics they follow: ${reader.topics.join(', ')}\nPolitical leaning on US politics: ${reader.leaning}\nPolitical leaning on Indian politics: ${reader.leaningIndia ?? 'Center'}`,
             cache_control: { type: 'ephemeral' },
           },
           { type: 'text', text: `Items:\n${JSON.stringify(list)}` },

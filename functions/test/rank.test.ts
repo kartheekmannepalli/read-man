@@ -15,9 +15,9 @@ const outlets = new Map<string, Outlet>(
       ['leanright.com', 'Lean Right'],
       ['right.com', 'Right'],
     ] as const
-  ).map(([domain, bias]) => [domain, { domain, name: domain, bias, paywall: 'none', feeds: [] } as Outlet]),
+  ).map(([domain, bias]) => [domain, { domain, name: domain, bias, paywall: 'none', region: 'US', feeds: [] } as Outlet]),
 );
-outlets.set('paywall.com', { domain: 'paywall.com', name: 'PW', bias: 'Center', paywall: 'hard', feeds: [] });
+outlets.set('paywall.com', { domain: 'paywall.com', name: 'PW', bias: 'Center', paywall: 'hard', region: 'US', feeds: [] });
 
 const WORDS = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu'.split(' ');
 let n = 0;
@@ -37,7 +37,8 @@ function cand(p: Partial<Candidate> & { outletDomain: string }): Candidate {
   };
 }
 
-const prefs: Prefs = { ...DEFAULT_PREFS, leaning: 'Lean Left', topics: ['AI & Tech', 'Science'], picksPerDay: 3, challenge: 1 };
+// No region mix here: these cover the score-only path. Region quotas have their own tests.
+const prefs: Prefs = { ...DEFAULT_PREFS, regions: undefined, leaning: 'Lean Left', topics: ['AI & Tech', 'Science'], picksPerDay: 3, challenge: 1 };
 
 describe('rank', () => {
   it('drops stale, hard-paywalled, unknown-outlet and outrage items', () => {

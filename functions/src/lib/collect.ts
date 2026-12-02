@@ -1,5 +1,5 @@
 import Parser from 'rss-parser';
-import type { Candidate, Feed, Outlet, Topic } from '@shared';
+import type { Candidate, Feed, Outlet, Region, Topic } from '@shared';
 import { articleId, canonicalizeUrl, domainOf, matchOutletDomain } from './url';
 import { plainText, truncate, wordCount } from './text';
 
@@ -35,6 +35,7 @@ function makeCandidate(
   outletDomain: string,
   feedTopic: Topic | null,
   source: Candidate['source'],
+  feedRegion: Region | null = null,
 ): Candidate | null {
   let canonicalUrl: string;
   try {
@@ -54,6 +55,7 @@ function makeCandidate(
     dek: dek === cleanTitle ? '' : dek,
     outletDomain,
     feedTopic,
+    feedRegion,
     publishedAt: publishedAt.toISOString(),
     words: words >= 150 ? words : null,
     source,
@@ -85,6 +87,7 @@ export async function parseFeedXml(
       outlet.domain,
       feed.topic ?? null,
       'rss',
+      feed.region ?? null,
     );
     if (c) out.push(c);
   }
@@ -193,9 +196,15 @@ export function parseGdelt(json: string, topic: Topic, knownDomains: Set<string>
   return out;
 }
 
-export async function collectGdelt(topic: Topic, knownDomains: Set<string>, now = new Date()): Promise<Candidate[]> {
+/** `country` narrows to outlets based there (GDELT FIPS code, e.g. "IN" for India). */
+export async function collectGdelt(
+  topic: Topic,
+  knownDomains: Set<string>,
+  now = new Date(),
+  country?: string,
+): Promise<Candidate[]> {
   const params = new URLSearchParams({
-    query: `${GDELT_QUERIES[topic]} sourcelang:english`,
+    query: `${GDELT_QUERIES[topic]} sourcelang:english${country ? ` sourcecountry:${country}` : ''}`,
     mode: 'artlist',
     format: 'json',
     timespan: '24h',

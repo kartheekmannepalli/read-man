@@ -153,6 +153,16 @@ per device in Preferences (on iPhone, from the Home Screen app).
 `deliveryCheck` runs every 15 minutes from 4 to 11 AM Pacific and sends one
 notification per edition once your delivery time has passed.
 
+## Regions: US, India, World
+
+Preferences → **Regions** sets how many picks come from each region (default US 2, India 2, World 1; the total is your picks per day).
+
+- Every outlet in `seed/outlets.json` has a home `region`, and some feeds (e.g. NYT World, BBC India) set a feed-level region.
+- Each article is classified from its feed, then its title/dek keywords (India first, then US vs. world), then the outlet's home region.
+- The edition fills each region's quota first (shared outlet and story caps), then tops up by score if a region runs short.
+- Indian outlets are rated on India's own political spectrum, and there's a separate "Indian politics" leaning, so "Outside your bubble" picks the opposite side for each outlet's region.
+- 12 Indian outlets are seeded (The Hindu, Indian Express, Hindustan Times, ThePrint, Mint, Scroll.in, The Wire, Newslaundry, NDTV, Times of India, Firstpost, Swarajya), plus GDELT queries limited to India. Their feed URLs and bias ratings are a starting point; edit the JSON and re-run the seed to adjust.
+
 ## Develop locally
 
 ```sh
