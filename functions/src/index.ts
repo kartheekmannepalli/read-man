@@ -69,7 +69,13 @@ async function runJob(job: CollectJob, outlets: Map<string, Outlet>): Promise<Ca
     case 'hn':
       return collectHackerNews(known);
     case 'gdelt':
-      return collectGdelt(job.topic, known, new Date(), job.country);
+      // GDELT is a bonus source and often slow or rate-limited: a miss is fine, don't retry.
+      try {
+        return await collectGdelt(job.topic, known, new Date(), job.country);
+      } catch (e) {
+        logger.warn('GDELT query skipped', { topic: job.topic, country: job.country, error: (e as Error).message });
+        return [];
+      }
   }
 }
 
@@ -117,7 +123,13 @@ export const morningCollect = onSchedule(
     const jobs = jobsFor(date, outlets, prefs?.topics ?? [...TOPICS], (prefs?.regions?.India ?? 1) > 0);
 
     const collectQueue = getFunctions().taskQueue<CollectJob>(`locations/${REGION}/functions/collectFeed`);
-    await Promise.all(jobs.map((j) => collectQueue.enqueue(j, { dispatchDeadlineSeconds: 60 })));
+    // Space GDELT queries ~6s apart (its rate limit); feeds go out right away.
+    let g = 0;
+    await Promise.all(
+      jobs.map((j) =>
+        collectQueue.enqueue(j, { dispatchDeadlineSeconds: 60, ...(j.kind === 'gdelt' ? { scheduleDelaySeconds: 6 * g++ } : {}) }),
+      ),
+    );
 
     const buildQueue = getFunctions().taskQueue<{ date: string }>(`locations/${REGION}/functions/buildEdition`);
     await buildQueue.enqueue({ date }, { scheduleDelaySeconds: BUILD_DELAY_MIN * 60 });
