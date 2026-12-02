@@ -1,4 +1,7 @@
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+/** Pages are full of CSS jsdom can't parse; its console noise isn't useful in our logs. */
+const quiet = () => new VirtualConsole();
 import { Readability } from '@mozilla/readability';
 import createDOMPurify from 'dompurify';
 
@@ -72,7 +75,7 @@ function promoteLazyImages(doc: Document) {
 }
 
 export function extract(html: string, url: string): Extracted | null {
-  const dom = new JSDOM(html, { url });
+  const dom = new JSDOM(html, { url, virtualConsole: quiet() });
   const doc = dom.window.document;
   const markedPaywalled = detectPaywallMarkup(doc);
   const canonicalUrl = doc.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null;
@@ -83,7 +86,7 @@ export function extract(html: string, url: string): Extracted | null {
   if (!article || !article.content) return null;
 
   // Sanitize in a fresh window so nothing from the source page's DOM leaks through.
-  const purifyWindow = new JSDOM('', { url }).window;
+  const purifyWindow = new JSDOM('', { url, virtualConsole: quiet() }).window;
   const purify = createDOMPurify(purifyWindow as unknown as Parameters<typeof createDOMPurify>[0]);
   const clean = purify.sanitize(article.content, {
     FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed', 'video', 'audio', 'source'],
@@ -91,7 +94,7 @@ export function extract(html: string, url: string): Extracted | null {
   }) as string;
 
   // Resolve image URLs and links to absolute, collect images.
-  const out = new JSDOM(`<body>${clean}</body>`, { url }).window.document;
+  const out = new JSDOM(`<body>${clean}</body>`, { url, virtualConsole: quiet() }).window.document;
   const images: string[] = [];
   for (const img of out.querySelectorAll('img')) {
     const src = img.getAttribute('src');
@@ -136,7 +139,7 @@ export function extract(html: string, url: string): Extracted | null {
 
 /** Swap each stored image's absolute URL for an `mr-img:<n>` token the reader resolves from Storage. */
 export function rewriteImages(html: string, stored: Map<string, number>): string {
-  const doc = new JSDOM(`<body>${html}</body>`).window.document;
+  const doc = new JSDOM(`<body>${html}</body>`, { virtualConsole: quiet() }).window.document;
   for (const img of doc.querySelectorAll('img')) {
     const n = stored.get(img.getAttribute('src') || '');
     if (n === undefined) img.remove();
