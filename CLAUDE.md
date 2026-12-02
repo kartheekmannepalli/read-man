@@ -1,4 +1,4 @@
-# Morning Read — project brief for Claude Code
+# Read Man — project brief for Claude Code
 
 A personal morning news app to build a daily reading habit. Single user (Karthik), installable PWA (iPhone, Android, Mac, web), backed by a **new, dedicated Firebase project**.
 
@@ -74,7 +74,7 @@ Expected: ~1 Haiku call/day, a few thousand tokens → well under $1/month.
 
 ## Sharing into the app
 - Android/Chrome: `share_target` in the web manifest → `/share?url=…&text=…` → calls `/api/save`.
-- iPhone: PWAs can't be share targets. Provide an iOS Shortcut ("Save to Morning Read") that POSTs the URL to `/api/save` with a per-user token. (Later option: Capacitor share extension.)
+- iPhone: PWAs can't be share targets. Provide an iOS Shortcut ("Save to Read Man") that POSTs the URL to `/api/save` with a per-user token. (Later option: Capacitor share extension.)
 - Mac: bookmarklet. Everywhere: paste-a-link box on the Reading list screen.
 
 ## Screens (match the design prototype)

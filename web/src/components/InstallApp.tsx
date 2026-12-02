@@ -15,7 +15,7 @@ export function InstallApp() {
       <p className="field-hint">{HINT[state]}</p>
       {state === 'available' && (
         <button className="btn" onClick={() => install()}>
-          Install Morning Read
+          Install Read Man
         </button>
       )}
     </section>

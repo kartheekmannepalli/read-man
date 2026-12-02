@@ -1,4 +1,4 @@
-# Morning Read
+# Read Man
 
 A personal morning news app: a short, balanced edition every morning, a reading
 list, and a reader. Installable PWA on Firebase. The full product brief is in
@@ -111,7 +111,7 @@ not imported from a ratings service. See [seed/README.md](seed/README.md).
   shows the Shortcut steps: *Get Contents of URL*, POST to
   `https://read-man.web.app/api/save`, header `Authorization: Bearer <token>`,
   JSON body `{"url": Shortcut Input}`.
-- **Mac bookmarklet.** Drag *+ Morning Read* from Preferences to the bookmarks
+- **Mac bookmarklet.** Drag *+ Read Man* from Preferences to the bookmarks
   bar; it opens a small `/share` window that saves the page and closes.
 
 ## Smarts, habit and push (week 4)
@@ -171,7 +171,7 @@ Preferences → **Regions** sets how many picks come from each region (default U
 - **Offline saving:** links pasted or shared while offline are kept on the device (IndexedDB `outbox`) and sent when the connection returns.
 
 ### Share to the app from Android
-Install the app from Chrome first (menu → Add to Home screen / Install app); only installed web apps appear in Android's share sheet. Then Share → Morning Read from any app. The link opens `/share`, is saved, and you land on the Reading list.
+Install the app from Chrome first (menu → Add to Home screen / Install app); only installed web apps appear in Android's share sheet. Then Share → Read Man from any app. The link opens `/share`, is saved, and you land on the Reading list.
 
 ## Develop locally
 

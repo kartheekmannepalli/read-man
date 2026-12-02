@@ -21,6 +21,7 @@ interface Schema extends DBSchema {
 
 let dbp: Promise<IDBPDatabase<Schema>> | null = null;
 function db() {
+  // Database name kept from the app's earlier name so cached articles and queued links survive.
   dbp ??= openDB<Schema>('morning-read', 2, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) d.createObjectStore('content');

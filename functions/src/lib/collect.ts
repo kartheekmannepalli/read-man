@@ -3,7 +3,7 @@ import type { Candidate, Feed, Outlet, Region, Topic } from '@shared';
 import { articleId, canonicalizeUrl, domainOf, matchOutletDomain } from './url';
 import { plainText, truncate, wordCount } from './text';
 
-export const USER_AGENT = 'Mozilla/5.0 (compatible; MorningRead/0.1; personal news reader)';
+export const USER_AGENT = 'Mozilla/5.0 (compatible; ReadMan/0.1; personal news reader)';
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const DEK_MAX = 280;

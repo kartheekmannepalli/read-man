@@ -18,10 +18,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'icons/icon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Morning Read',
-        short_name: 'Morning Read',
+        name: 'Read Man',
+        short_name: 'Read Man',
         description: 'A short, balanced morning edition of the news.',
         id: '/',
         start_url: '/',
@@ -31,7 +31,7 @@ export default defineConfig({
         categories: ['news', 'books'],
         background_color: '#FAFAF7',
         theme_color: '#FAFAF7',
-        // Android/Chrome: "Share → Morning Read" opens /share?url=…&text=…
+        // Android/Chrome: "Share → Read Man" opens /share?url=…&text=…
         share_target: {
           action: '/share',
           method: 'GET',
@@ -40,6 +40,8 @@ export default defineConfig({
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: '/icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },

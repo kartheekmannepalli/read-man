@@ -12,7 +12,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
   return (
     <nav className="bottom-nav" aria-label="Main">
       <p className="nav-brand" aria-hidden="true">
-        MR
+        RM
       </p>
       <ul>
         {TABS.map(({ id, label, Icon }) => (

@@ -22,7 +22,7 @@ function Splash() {
   return (
     <main className="app">
       <div className="center-screen" aria-busy="true">
-        <h1 className="wordmark">Morning Read</h1>
+        <h1 className="wordmark">Read Man</h1>
       </div>
     </main>
   );

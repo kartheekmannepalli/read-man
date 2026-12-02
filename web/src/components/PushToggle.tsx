@@ -4,7 +4,7 @@ import { disablePush, enablePush, pushState, type PushState } from '../push';
 const HINT: Record<PushState, string> = {
   unsupported: 'This browser can’t show notifications.',
   'not-configured': 'Notifications aren’t set up for this app yet (needs the Web Push key; see README).',
-  'needs-install': 'On iPhone, add Morning Read to your Home Screen first (Share → Add to Home Screen), then turn this on there.',
+  'needs-install': 'On iPhone, add Read Man to your Home Screen first (Share → Add to Home Screen), then turn this on there.',
   blocked: 'Notifications are blocked for this site. Allow them in your browser or system settings.',
   off: 'Get a notification on this device when your edition is ready, at your delivery time.',
   on: 'You’ll get a notification on this device when your edition is ready.',

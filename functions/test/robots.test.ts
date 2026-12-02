@@ -19,7 +19,7 @@ Disallow: /
     expect(isAllowed(txt, '/files/a.pdf?x=1')).toBe(true);
   });
   it('uses a group naming our agent instead of *', () => {
-    expect(isAllowed('User-agent: MorningRead\nDisallow: /\n\nUser-agent: *\nDisallow:', '/a')).toBe(false);
+    expect(isAllowed('User-agent: ReadMan\nDisallow: /\n\nUser-agent: *\nDisallow:', '/a')).toBe(false);
   });
   it('allows everything with empty or missing rules', () => {
     expect(isAllowed('', '/a')).toBe(true);
