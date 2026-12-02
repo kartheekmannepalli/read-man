@@ -46,7 +46,7 @@ function cand(outletDomain: string, feedRegion: Candidate['feedRegion'], hoursAg
     id: `r${n}`,
     url: `https://${outletDomain}/${n}`,
     canonicalUrl: `https://${outletDomain}/${n}`,
-    title: `${WORDS[n % 20]} ${WORDS[(n * 3) % 20]} ${WORDS[(n * 7) % 20]} update`,
+    title: `${WORDS[n % 20]} ${WORDS[(n * 3) % 20]} ${WORDS[(n * 7) % 20]} item${n} brief${n}`,
     dek: '',
     outletDomain,
     feedTopic: 'Politics',

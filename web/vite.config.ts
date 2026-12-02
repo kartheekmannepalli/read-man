@@ -23,9 +23,12 @@ export default defineConfig({
         name: 'Morning Read',
         short_name: 'Morning Read',
         description: 'A short, balanced morning edition of the news.',
+        id: '/',
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        orientation: 'any',
+        categories: ['news', 'books'],
         background_color: '#FAFAF7',
         theme_color: '#FAFAF7',
         // Android/Chrome: "Share → Morning Read" opens /share?url=…&text=…

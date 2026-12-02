@@ -11,6 +11,9 @@ const TABS: { id: Tab; label: string; Icon: () => React.JSX.Element }[] = [
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
+      <p className="nav-brand" aria-hidden="true">
+        MR
+      </p>
       <ul>
         {TABS.map(({ id, label, Icon }) => (
           <li key={id}>

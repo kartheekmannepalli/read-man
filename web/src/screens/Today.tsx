@@ -55,7 +55,7 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
   const editionDay = ed ? new Date(`${ed.edition.date}T12:00:00`) : new Date();
 
   return (
-    <main className="app">
+    <main className="app wide">
       <header className="screen-header">
         <p className="eyebrow">{dateFmt.format(editionDay)}</p>
         <h1 className="screen-title">{greeting()}</h1>
@@ -106,6 +106,7 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
 
       {ed && (
         <>
+          <div className="region-grid">
           {groupByRegion(ed.picks).map((g) => (
             <section key={g.label}>
               <div className="section-label">
@@ -127,6 +128,7 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
               </div>
             </section>
           ))}
+          </div>
 
           {ed.challenge.length > 0 && (
             <>

@@ -21,7 +21,10 @@ import {
 const MAX_AGE_H = 24;
 const RECENCY_HALF_LIFE_H = 8;
 const MAX_PER_OUTLET = 2;
-const MAX_PER_CLUSTER = 2;
+/** One pick per story: the same news from two outlets reads as a duplicate. */
+const MAX_PER_CLUSTER = 1;
+/** Also cluster when most of the shorter headline's words appear in the longer one. */
+const CLUSTER_OVERLAP = 0.75;
 const MAX_PER_TOPIC = 2;
 const CLUSTER_JACCARD = 0.5;
 const WORDS_PER_MINUTE = 230;
@@ -81,13 +84,21 @@ export function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
+/** Share of the smaller set found in the larger; needs at least 3 shared words to count. */
+export function overlap(a: Set<string>, b: Set<string>): number {
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  if (inter < 3) return 0;
+  return inter / Math.min(a.size, b.size);
+}
+
 /** Greedy single-pass clustering on headline token overlap. Returns clusterId per candidate id. */
 export function clusterByTitle(cands: Candidate[]): Map<string, string> {
   const reps: { id: string; tokens: Set<string> }[] = [];
   const out = new Map<string, string>();
   for (const c of cands) {
     const tokens = titleTokens(c.title);
-    const hit = reps.find((r) => jaccard(r.tokens, tokens) >= CLUSTER_JACCARD);
+    const hit = reps.find((r) => jaccard(r.tokens, tokens) >= CLUSTER_JACCARD || overlap(r.tokens, tokens) >= CLUSTER_OVERLAP);
     if (hit) out.set(c.id, hit.id);
     else {
       reps.push({ id: c.id, tokens });
@@ -286,11 +297,18 @@ export function selectEdition(scored: Scored[], prefs: Prefs, opts: { preferMatc
   }
 
   // Challenge pass: best items from the other side of the user's leaning.
-  // Same-story coverage from the other side is welcome, so cluster caps are not shared with the main picks.
+  // Stories already in the picks are skipped, so nothing shows up twice.
   const pickedIds = new Set(picks.map((p) => p.candidate.id));
+  const pickedClusters = new Set(picks.map((p) => p.clusterId));
   const challenge: Scored[] = [];
   if (prefs.challenge > 0) {
-    const pool = scored.filter((s) => !pickedIds.has(s.candidate.id) && oppositeSideOf(s, prefs) !== null);
+    const seen = new Set<string>();
+    const pool = scored.filter((s) => {
+      if (pickedIds.has(s.candidate.id) || pickedClusters.has(s.clusterId) || oppositeSideOf(s, prefs) === null) return false;
+      if (seen.has(s.clusterId)) return false;
+      seen.add(s.clusterId);
+      return true;
+    });
     const sidesWanted = new Set(pool.map((s) => oppositeSideOf(s, prefs)));
     if (sidesWanted.size === 2 && prefs.challenge === 2) {
       // Center reader: one from each side.
