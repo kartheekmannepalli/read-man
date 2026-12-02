@@ -10,10 +10,10 @@ const DEK_MAX = 280;
 
 const parser = new Parser({ timeout: FETCH_TIMEOUT_MS });
 
-async function fetchText(url: string, accept: string): Promise<string> {
+async function fetchText(url: string, accept: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<string> {
   const res = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: accept },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     redirect: 'follow',
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
@@ -197,6 +197,27 @@ export function parseGdelt(json: string, topic: Topic, knownDomains: Set<string>
 }
 
 /** `country` narrows to outlets based there (GDELT FIPS code, e.g. "IN" for India). */
+/** GDELT asks for at most one request every 5 seconds and is often slow to answer. */
+export const GDELT_GAP_MS = 5_500;
+const GDELT_TIMEOUT_MS = 25_000;
+let gdeltQueue: Promise<unknown> = Promise.resolve();
+let gdeltLast = 0;
+
+/** Run GDELT requests one at a time, spaced out, within this function instance. */
+function gdeltTurn<T>(fn: () => Promise<T>): Promise<T> {
+  const run = gdeltQueue.then(async () => {
+    const wait = gdeltLast + GDELT_GAP_MS - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await fn();
+    } finally {
+      gdeltLast = Date.now();
+    }
+  });
+  gdeltQueue = run.catch(() => {});
+  return run;
+}
+
 export async function collectGdelt(
   topic: Topic,
   knownDomains: Set<string>,
@@ -211,6 +232,6 @@ export async function collectGdelt(
     maxrecords: '75',
     sort: 'hybridrel',
   });
-  const json = await fetchText(`https://api.gdeltproject.org/api/v2/doc/doc?${params}`, 'application/json');
+  const json = await gdeltTurn(() => fetchText(`https://api.gdeltproject.org/api/v2/doc/doc?${params}`, 'application/json', GDELT_TIMEOUT_MS));
   return parseGdelt(json, topic, knownDomains, now);
 }

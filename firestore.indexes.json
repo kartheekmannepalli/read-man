@@ -6,6 +6,11 @@
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "embeddings",
+      "fieldPath": "v",
+      "indexes": []
     }
   ]
 }

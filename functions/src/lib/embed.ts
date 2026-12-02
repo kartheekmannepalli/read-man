@@ -55,17 +55,37 @@ export async function ensureEmbeddings(
   const missing = items.filter((x) => !out.has(x.id));
   if (missing.length) {
     const vecs = await embed(missing.map((x) => articleText(x.title, x.dek)));
-    for (let i = 0; i < missing.length; i += 400) {
-      const batch = db.batch();
-      missing.slice(i, i + 400).forEach((x, j) => {
-        const v = compact(vecs[i + j]);
-        out.set(x.id, v);
-        batch.set(db.doc(`embeddings/${x.id}`), { v });
-      });
-      await batch.commit();
-    }
+    const fresh: [string, number[]][] = missing.map((x, j) => [x.id, compact(vecs[j])]);
+    for (const [id, v] of fresh) out.set(id, v);
+    // Caching is best effort: a failed write must never throw away vectors we already have.
+    const failed = await cacheVectors(db, fresh);
+    if (failed) console.warn(`embeddings: ${failed} of ${fresh.length} vectors not cached; they'll be recomputed next time`);
   }
   return out;
+}
+
+/** Small batches: each doc holds a 384-number array, so big batches hit "Transaction too big" and time out. */
+export const CACHE_BATCH = 20;
+const CACHE_PARALLEL = 4;
+
+/** Write vectors to embeddings/{id}. Returns how many could not be written. */
+export async function cacheVectors(db: Firestore, entries: [string, number[]][]): Promise<number> {
+  const chunks: [string, number[]][][] = [];
+  for (let i = 0; i < entries.length; i += CACHE_BATCH) chunks.push(entries.slice(i, i + CACHE_BATCH));
+  let failed = 0;
+  for (let i = 0; i < chunks.length; i += CACHE_PARALLEL) {
+    const results = await Promise.allSettled(
+      chunks.slice(i, i + CACHE_PARALLEL).map((chunk) => {
+        const batch = db.batch();
+        for (const [id, v] of chunk) batch.set(db.doc(`embeddings/${id}`), { v });
+        return batch.commit();
+      }),
+    );
+    results.forEach((r, k) => {
+      if (r.status === 'rejected') failed += chunks[i + k].length;
+    });
+  }
+  return failed;
 }
 
 /** Seed phrases describing each topic. Their mean is the cold-start interest profile. */
