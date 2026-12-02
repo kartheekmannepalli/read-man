@@ -3,7 +3,7 @@ import { httpsCallable } from 'firebase/functions';
 import { firebase } from '../firebase';
 
 const bookmarklet = (origin: string) =>
-  `javascript:(()=>{window.open('${origin}/share?url='+encodeURIComponent(location.href),'morningread','width=420,height=560')})()`;
+  `javascript:(()=>{window.open('${origin}/share?url='+encodeURIComponent(location.href),'readman','width=420,height=560')})()`;
 
 /** Preferences section: share target, iOS Shortcut token and Mac bookmarklet. */
 export function SaveFromAnywhere() {
@@ -38,11 +38,11 @@ export function SaveFromAnywhere() {
     <section className="field">
       <h2 className="field-label">Save from other apps</h2>
       <p className="field-hint">
-        <strong>Android:</strong> install Morning Read to your home screen, then use Share → Morning Read in any app.
+        <strong>Android:</strong> install Read Man to your home screen, then use Share → Read Man in any app.
       </p>
 
       <p className="field-hint">
-        <strong>iPhone:</strong> make a token, then build the “Save to Morning Read” Shortcut (steps below). The token is
+        <strong>iPhone:</strong> make a token, then build the “Save to Read Man” Shortcut (steps below). The token is
         shown once.
       </p>
       <button className="btn" onClick={makeToken} disabled={busy}>
@@ -60,7 +60,7 @@ export function SaveFromAnywhere() {
       <details className="howto">
         <summary>Shortcut steps</summary>
         <ol>
-          <li>Open Shortcuts, tap +, name it “Save to Morning Read”.</li>
+          <li>Open Shortcuts, tap +, name it “Save to Read Man”.</li>
           <li>Tap the (i) button and turn on <em>Show in Share Sheet</em>; set it to receive URLs and Safari web pages.</li>
           <li>
             Add <em>Get Contents of URL</em>. URL: <code>{endpoint}</code>. Method: POST. Headers: <code>Authorization</code> ={' '}
@@ -80,7 +80,7 @@ export function SaveFromAnywhere() {
           ref={(el) => el?.setAttribute('href', bookmarklet(location.origin))}
           onClick={(e) => e.preventDefault()}
         >
-          + Morning Read
+          + Read Man
         </a>
         <button className="btn-text" onClick={() => copy('bm', bookmarklet(location.origin))}>
           {copied === 'bm' ? 'Copied' : 'Copy code'}

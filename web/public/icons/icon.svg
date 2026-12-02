@@ -1,12 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Read Man</title>
   <rect width="512" height="512" rx="112" fill="#2F55C8"/>
-  <circle cx="256" cy="300" r="92" fill="#FAFAF7"/>
-  <rect x="96" y="300" width="320" height="120" fill="#2F55C8"/>
-  <rect x="120" y="318" width="272" height="22" rx="11" fill="#FAFAF7"/>
-  <rect x="160" y="362" width="192" height="22" rx="11" fill="#FAFAF7" opacity=".75"/>
-  <g stroke="#FAFAF7" stroke-width="20" stroke-linecap="round">
-    <line x1="256" y1="132" x2="256" y2="172"/>
-    <line x1="140" y1="190" x2="166" y2="216"/>
-    <line x1="372" y1="190" x2="346" y2="216"/>
+  <g transform="translate(256 256) scale(1.0) translate(-256 -269)">
+  <!-- head -->
+  <circle cx="256" cy="168" r="64" fill="#FAFAF7"/>
+  <!-- open book held up -->
+  <path d="M256 296 C214 268 156 258 96 266 V404 C156 396 214 406 256 434 Z" fill="#FAFAF7"/>
+  <path d="M256 296 C298 268 356 258 416 266 V404 C356 396 298 406 256 434 Z" fill="#E4E2DC"/>
+  <!-- lines of text -->
+  <g stroke="#2F55C8" stroke-width="10" stroke-linecap="round" opacity=".55">
+    <path d="M128 304 C164 300 198 306 226 318" fill="none"/>
+    <path d="M128 336 C164 332 198 338 226 350" fill="none"/>
+    <path d="M128 368 C164 364 198 370 226 382" fill="none"/>
+    <path d="M384 304 C348 300 314 306 286 318" fill="none"/>
+    <path d="M384 336 C348 332 314 338 286 350" fill="none"/>
+  </g>
   </g>
 </svg>

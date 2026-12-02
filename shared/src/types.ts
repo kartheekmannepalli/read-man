@@ -1,4 +1,4 @@
-// Shared data model for Morning Read. Mirrors the Firestore layout in CLAUDE.md.
+// Shared data model for Read Man. Mirrors the Firestore layout in CLAUDE.md.
 
 export const LEANINGS = ['Left', 'Lean Left', 'Center', 'Lean Right', 'Right'] as const;
 export type Leaning = (typeof LEANINGS)[number];

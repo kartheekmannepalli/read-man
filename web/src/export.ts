@@ -18,7 +18,7 @@ export function highlightsMarkdown(s: Pick<SavedEntry, 'title' | 'url' | 'outlet
 
 /** Download the whole reading list (with highlights and notes) as a Markdown file. */
 export function exportMarkdown(items: SavedEntry[]) {
-  const parts = ['# Morning Read: reading list', '', `Exported ${new Date().toISOString().slice(0, 10)}`, ''];
+  const parts = ['# Read Man: reading list', '', `Exported ${new Date().toISOString().slice(0, 10)}`, ''];
   for (const s of items) {
     parts.push(highlightsMarkdown(s));
     const meta = [s.readAt ? `finished ${tsDate(s.readAt)}` : 'unread', s.archivedAt ? 'archived' : '', `saved ${tsDate(s.savedAt)}`]
@@ -29,7 +29,7 @@ export function exportMarkdown(items: SavedEntry[]) {
   const blob = new Blob([parts.join('\n')], { type: 'text/markdown' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `morning-read-${new Date().toISOString().slice(0, 10)}.md`;
+  a.download = `read-man-${new Date().toISOString().slice(0, 10)}.md`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

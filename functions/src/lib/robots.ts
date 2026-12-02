@@ -2,7 +2,7 @@
  * Minimal robots.txt check: honours Allow/Disallow for our UA token or "*",
  * longest match wins, Allow wins ties. Good enough for single-page fetches.
  */
-export const ROBOTS_TOKEN = 'morningread';
+export const ROBOTS_TOKEN = 'readman';
 
 interface Rule {
   allow: boolean;

@@ -110,7 +110,7 @@ export function ReadingList({ uid, onOpen }: Props) {
       {saved.status === 'ready' && items.length === 0 && (
         <div className="empty">
           <h2>Nothing saved yet</h2>
-          <p>Tap Save on a pick in Today, paste a link above, or share a page to Morning Read from another app.</p>
+          <p>Tap Save on a pick in Today, paste a link above, or share a page to Read Man from another app.</p>
         </div>
       )}
 

@@ -39,7 +39,7 @@ export async function notifyIfDue(db: Firestore, uid: string, date: string, pref
     tokens: devices.docs.map((d) => d.get('token') as string),
     // Data-only: the app's service worker shows the notification (works the same on iOS, Android and desktop).
     data: {
-      title: 'Your Morning Read is ready',
+      title: 'Your Read Man edition is ready',
       body: first ? `${n} picks today, starting with “${first}”` : `${n} picks today`,
       url: '/',
     },

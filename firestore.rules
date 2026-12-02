@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Morning Read is a single-user app. Only the owner's account can read or write
+// Read Man is a single-user app. Only the owner's account can read or write
 // anything. Run `npm run configure -- --owner <uid>` to fill in OWNER_UID.
 service cloud.firestore {
   match /databases/{database}/documents {

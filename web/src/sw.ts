@@ -43,7 +43,7 @@ self.addEventListener('push', (event) => {
   }
   const d = payload.data ?? payload;
   event.waitUntil(
-    self.registration.showNotification(d.title || 'Morning Read', {
+    self.registration.showNotification(d.title || 'Read Man', {
       body: d.body || 'Your edition is ready.',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',

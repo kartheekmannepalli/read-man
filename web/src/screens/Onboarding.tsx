@@ -32,7 +32,7 @@ export function Onboarding({ uid, initial }: { uid: string; initial: Prefs }) {
           Step {step + 1} of {STEPS.length}
         </p>
         <h1 className="screen-title">
-          {step === 0 && 'Set up your morning read'}
+          {step === 0 && 'Set up Read Man'}
           {step === 1 && 'What do you like to read about?'}
           {step === 2 && 'Shape your edition'}
         </h1>

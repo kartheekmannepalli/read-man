@@ -9,7 +9,7 @@ export function SignIn() {
     <main className="app">
       <div className="center-screen">
         <p className="eyebrow">Good morning</p>
-        <h1 className="wordmark">Morning Read</h1>
+        <h1 className="wordmark">Read Man</h1>
         <p className="muted">A short, balanced edition of the news, every morning.</p>
         <button
           className="btn primary block"
