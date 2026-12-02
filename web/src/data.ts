@@ -1,5 +1,5 @@
-import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import type { Article, Prefs } from '@shared';
+import { deleteDoc, deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { editionDate, type Article, type Prefs } from '@shared';
 import { firebase } from './firebase';
 
 export async function savePrefs(uid: string, prefs: Partial<Prefs>, opts: { onboard?: boolean } = {}) {
@@ -49,4 +49,18 @@ export async function saveLink(url: string, source: 'link' | 'share' = 'link'): 
 export async function retrySave(uid: string, articleId: string) {
   const { db } = await firebase();
   await setDoc(doc(db, 'users', uid, 'saved', articleId), { status: 'pending' }, { merge: true });
+}
+
+/**
+ * Record (or undo) finishing an article. users/{uid}/reads drives the streak and daily goal;
+ * saved.readAt moves a saved item to "Finished".
+ */
+export async function markRead(uid: string, articleId: string, done: boolean, opts: { saved?: boolean } = {}) {
+  const { db } = await firebase();
+  const readRef = doc(db, 'users', uid, 'reads', articleId);
+  if (done) await setDoc(readRef, { at: serverTimestamp(), date: editionDate() });
+  else await deleteDoc(readRef);
+  if (opts.saved) {
+    await setDoc(doc(db, 'users', uid, 'saved', articleId), { readAt: done ? serverTimestamp() : deleteField() }, { merge: true });
+  }
 }

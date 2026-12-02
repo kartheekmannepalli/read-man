@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import type { Article } from '@shared';
+import { editionDate, type Article } from '@shared';
 import { buildEditionNow } from '../firebase';
-import { saveArticle, unsaveArticle } from '../data';
-import { useLatestEdition } from '../hooks';
+import { markRead, saveArticle, unsaveArticle } from '../data';
+import { useLatestEdition, useReadIds, useStreak } from '../hooks';
+import { FlameIcon } from '../components/Icons';
+
+const DAILY_GOAL = 3;
 import { useSavedState } from '../saved-context';
 import { ArticleCard } from '../components/ArticleCard';
 
@@ -21,12 +24,18 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
   const savedList = saved.status === 'ready' ? saved.data : [];
   const savedIds = new Set(savedList.map((s) => s.id));
   const readyIds = new Set(savedList.filter((s) => s.status === 'ready').map((s) => s.id));
+  const streak = useStreak(uid, editionDate());
+  const readIds = useReadIds(uid);
   const [building, setBuilding] = useState(false);
   const [buildMsg, setBuildMsg] = useState<string | null>(null);
 
   async function toggleSave(a: Article, save: boolean) {
     if (save) await saveArticle(uid, a);
     else await unsaveArticle(uid, a.id);
+  }
+
+  async function toggleRead(a: Article, read: boolean) {
+    await markRead(uid, a.id, read, { saved: savedIds.has(a.id) });
   }
 
   async function build() {
@@ -50,6 +59,23 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
       <header className="screen-header">
         <p className="eyebrow">{dateFmt.format(editionDay)}</p>
         <h1 className="screen-title">{greeting()}</h1>
+        <div className="habit" aria-label={`${streak.todayCount} of ${DAILY_GOAL} reads today, ${streak.current}-day streak`}>
+          <div className="goal">
+            <div className="goal-dots" aria-hidden="true">
+              {Array.from({ length: DAILY_GOAL }, (_, i) => (
+                <span key={i} className={i < streak.todayCount ? 'on' : ''} />
+              ))}
+            </div>
+            <span>
+              {streak.todayCount >= DAILY_GOAL ? 'Daily goal done' : `${streak.todayCount} of ${DAILY_GOAL} read today`}
+            </span>
+          </div>
+          {streak.current > 0 && (
+            <span className="streak">
+              <FlameIcon /> {streak.current}-day streak
+            </span>
+          )}
+        </div>
         {ed && ed.picks.length > 0 && (
           <p className="lede">
             {ed.picks.length} picks for today{ed.challenge.length ? `, plus ${ed.challenge.length} from outside your bubble` : ''}.
@@ -92,6 +118,8 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
                 saved={savedIds.has(a.id)}
                 onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
                 onToggleSave={toggleSave}
+                read={readIds.has(a.id)}
+                onToggleRead={toggleRead}
               />
             ))}
           </div>
@@ -112,6 +140,8 @@ export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => vo
                     saved={savedIds.has(a.id)}
                     onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
                     onToggleSave={toggleSave}
+                    read={readIds.has(a.id)}
+                    onToggleRead={toggleRead}
                   />
                 ))}
               </div>

@@ -2,15 +2,19 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getFunctions } from 'firebase-admin/functions';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
-import { defineString } from 'firebase-functions/params';
+import { defineSecret, defineString } from 'firebase-functions/params';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import type { Article, Prefs } from '@shared';
 import { getStorage } from 'firebase-admin/storage';
 import { editionDate, EDITION_TIME_ZONE, TOPICS, type Candidate, type Outlet, type SavedItem, type Topic } from '@shared';
 import { collectFeed as fetchFeed, collectGdelt, collectHackerNews } from './lib/collect';
-import { rank } from './lib/rank';
+import { runFunnel } from './lib/edition';
+import { learnFrom, type Interest } from './lib/embed';
+import { notifyIfDue } from './lib/push';
+import { applyRead, EMPTY_STREAK, undoRead, type Streak } from './lib/streak';
 import { processSave, recordSave } from './lib/save';
 import { handleApi, hashToken } from './api';
 import { randomBytes } from 'node:crypto';
@@ -26,6 +30,11 @@ const db = getFirestore();
 
 /** Firebase Auth UID of the only allowed user. Set in functions/.env. */
 const OWNER_UID = defineString('OWNER_UID');
+
+/** Claude API key for the Haiku scoring pass (Secret Manager). */
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+/** Skip the LLM step once this month's spend reaches this many USD. */
+const LLM_MONTHLY_CAP_USD = defineString('LLM_MONTHLY_CAP_USD', { default: '5' });
 
 /** Minutes between the collection fan-out and building the edition. */
 const BUILD_DELAY_MIN = 15;
@@ -64,21 +73,34 @@ async function runJob(job: CollectJob, outlets: Map<string, Outlet>): Promise<Ca
 
 async function buildFor(date: string) {
   const uid = OWNER_UID.value();
-  const prefs = await loadPrefs(db, uid);
+  const prefs = (await loadPrefs(db, uid)) as (Prefs & { interest?: Interest }) | null;
   if (!prefs) {
     logger.warn('Owner has not finished onboarding; skipping edition', { date });
     return null;
   }
   const [cands, outlets] = await Promise.all([readCandidates(db, date), loadOutlets(db)]);
-  const result = rank(cands, outlets, prefs);
+  let apiKey: string | undefined;
+  try {
+    apiKey = ANTHROPIC_API_KEY.value() || undefined;
+  } catch {
+    apiKey = undefined;
+  }
+  const { result, log } = await runFunnel(cands, outlets, prefs, {
+    db,
+    apiKey,
+    monthlyCapUsd: Number(LLM_MONTHLY_CAP_USD.value()) || 5,
+    date,
+  });
   await writeEdition(db, uid, date, result);
   logger.info('Edition written', {
     date,
     candidates: cands.length,
-    considered: result.considered,
     picks: result.picks.length,
     challenge: result.challenge.length,
+    funnel: log,
   });
+  // If the delivery time has already passed (early deliverAt or a manual rebuild), notify now.
+  await notifyIfDue(db, uid, date, prefs).catch((e) => logger.warn('Push failed', { error: (e as Error).message }));
   return result;
 }
 
@@ -119,7 +141,12 @@ export const collectFeed = onTaskDispatched<CollectJob>(
 );
 
 export const buildEdition = onTaskDispatched<{ date: string }>(
-  { retryConfig: { maxAttempts: 3, minBackoffSeconds: 60 }, timeoutSeconds: 120 },
+  {
+    retryConfig: { maxAttempts: 3, minBackoffSeconds: 60 },
+    timeoutSeconds: 300,
+    memory: '2GiB', // in-process embedding model
+    secrets: [ANTHROPIC_API_KEY],
+  },
   async (req) => {
     await buildFor(req.data.date);
   },
@@ -129,7 +156,7 @@ export const buildEdition = onTaskDispatched<{ date: string }>(
  * "Build my edition now": collects inline (no Cloud Tasks) and builds today's edition.
  * Used after onboarding and for testing. Owner only.
  */
-export const buildEditionNow = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
+export const buildEditionNow = onCall({ timeoutSeconds: 540, memory: '2GiB', secrets: [ANTHROPIC_API_KEY] }, async (req) => {
   if (!req.auth || req.auth.uid !== OWNER_UID.value()) {
     throw new HttpsError('permission-denied', 'This app is private.');
   }
@@ -175,7 +202,7 @@ export const api = onRequest({ timeoutSeconds: 30, memory: '256MiB' }, (req, res
  * extract it with Readability, store body + images in Cloud Storage and mark it ready.
  */
 export const processSavedArticle = onDocumentWritten(
-  { document: 'users/{uid}/saved/{articleId}', timeoutSeconds: 120, memory: '1GiB', retry: false },
+  { document: 'users/{uid}/saved/{articleId}', timeoutSeconds: 180, memory: '2GiB', retry: false },
   async (event) => {
     const after = event.data?.after.data() as SavedItem | undefined;
     const before = event.data?.before.data() as SavedItem | undefined;
@@ -187,6 +214,12 @@ export const processSavedArticle = onDocumentWritten(
       const result = await processSave(db, getStorage().bucket(), articleId, after, outlets);
       await recordSave(db, uid, articleId, result);
       logger.info('Saved article processed', { articleId, status: result.outcome.status });
+      if (result.outcome.status === 'ready' && result.article) {
+        const a = result.article;
+        await learnFrom(db, uid, { id: articleId, title: a.title ?? '', dek: a.dek ?? '' }, 0.15).catch((e) =>
+          logger.warn('Profile update failed', { error: (e as Error).message }),
+        );
+      }
     } catch (e) {
       logger.error('Save failed', { articleId, error: (e as Error).message });
       await recordSave(db, uid, articleId, { outcome: { status: 'failed', error: 'Something went wrong saving this page.' } });
@@ -211,3 +244,46 @@ export const createShortcutToken = onCall(async (req) => {
   });
   return { token };
 });
+
+// ------------------------------------------------------------- week 4: habit + push
+
+/**
+ * users/{uid}/reads/{articleId} is written when the reader finishes an article (reader or Today card).
+ * Updates the streak and daily goal, and teaches the interest profile.
+ */
+export const recordRead = onDocumentWritten(
+  { document: 'users/{uid}/reads/{articleId}', memory: '2GiB', timeoutSeconds: 120, retry: false },
+  async (event) => {
+    const { uid, articleId } = event.params;
+    if (uid !== OWNER_UID.value()) return;
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!!before === !!after) return; // only create / delete matter
+    const ref = db.doc(`users/${uid}/stats/streak`);
+    await db.runTransaction(async (tx) => {
+      const cur = { ...EMPTY_STREAK, ...((await tx.get(ref)).data() as Partial<Streak> | undefined) };
+      const next = after ? applyRead(cur, editionDate()) : undoRead(cur, (before?.date as string) ?? editionDate());
+      tx.set(ref, next);
+    });
+    if (after) {
+      const a = (await db.doc(`articles/${articleId}`).get()).data() as Partial<Article> | undefined;
+      if (a?.title) {
+        await learnFrom(db, uid, { id: articleId, title: a.title, dek: a.dek ?? '' }, 0.25).catch((e) =>
+          logger.warn('Profile update failed', { error: (e as Error).message }),
+        );
+      }
+    }
+  },
+);
+
+/** Every 15 minutes through the morning: send the "edition ready" push once deliverAt has passed. */
+export const deliveryCheck = onSchedule(
+  { schedule: '*/15 4-11 * * *', timeZone: EDITION_TIME_ZONE, timeoutSeconds: 60 },
+  async () => {
+    const uid = OWNER_UID.value();
+    const prefs = await loadPrefs(db, uid);
+    if (!prefs) return;
+    const outcome = await notifyIfDue(db, uid, editionDate(), prefs);
+    if (outcome.startsWith('sent')) logger.info('Edition push', { outcome });
+  },
+);

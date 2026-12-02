@@ -114,6 +114,45 @@ not imported from a ratings service. See [seed/README.md](seed/README.md).
 - **Mac bookmarklet.** Drag *+ Morning Read* from Preferences to the bookmarks
   bar; it opens a small `/share` window that saves the page and closes.
 
+## Smarts, habit and push (week 4)
+
+**Ranking funnel** (`functions/src/lib/edition.ts`), each stage optional:
+
+1. **Rules** (free): as in week 1.
+2. **Embeddings** (free): `all-MiniLM-L6-v2` runs inside the function via
+   `@huggingface/transformers`. Each article's title + dek is embedded once
+   and stored at `embeddings/{articleId}`. Your interest profile is the mean of
+   your topics' seed phrases blended with an exponential moving average of
+   articles you save (weight 0.15) and finish (0.25), stored on
+   `users/{uid}.interest`. Top 30 by similarity, plus 10 from the other side
+   for the challenge pass.
+3. **Claude Haiku** (`claude-haiku-5-5`): one call per morning with those
+   ~40 headlines, deks, outlets and bias (never article text), returning
+   `{id, q: 0-10, why}` as structured output. Final score
+   `0.6 × similarity + 0.4 × quality`. Scores are cached at
+   `llmScores/{articleId}` and never recomputed.
+4. **Budget guard:** tokens and estimated cost per month go to
+   `stats/llm/months/{yyyy-mm}`. Above `LLM_MONTHLY_CAP_USD` (default 5, in
+   `functions/.env`) the LLM step is skipped. If the key is missing, the call
+   fails or the cap is hit, the edition ships with the embedding ranking; if
+   embeddings fail, with the week 1 rules.
+
+The key is the `ANTHROPIC_API_KEY` secret
+(`firebase functions:secrets:set ANTHROPIC_API_KEY`). The first build after a
+cold start downloads the ~25 MB model to `/tmp`, so it is slower.
+
+**Habit.** *Mark read* on a Today card, or *Mark as finished* in the reader,
+writes `users/{uid}/reads/{id}`. `recordRead` keeps
+`users/{uid}/stats/streak`: a day counts toward the streak once you finish one
+article; the daily goal is 3. Today shows both.
+
+**Push.** One-time setup: Firebase console > Project settings > Cloud
+Messaging > Web Push certificates > *Generate key pair*, then
+`npm run configure -- --vapid <public key>` and redeploy hosting. Turn it on
+per device in Preferences (on iPhone, from the Home Screen app).
+`deliveryCheck` runs every 15 minutes from 4 to 11 AM Pacific and sends one
+notification per edition once your delivery time has passed.
+
 ## Develop locally
 
 ```sh

@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { doc, serverTimestamp, setDoc, deleteField } from 'firebase/firestore';
 import type { Prefs, TextSize, Theme } from '@shared';
 import { imageIndex, type ArticleContent } from '../content';
 import { loadContent } from '../offline';
-import { savePrefs } from '../data';
-import { firebase } from '../firebase';
+import { markRead, savePrefs } from '../data';
 import { useSavedState } from '../saved-context';
 import { BiasChip } from '../components/BiasChip';
 
@@ -25,8 +23,7 @@ function effectiveTheme(t: Theme): 'light' | 'dark' {
 }
 
 async function setFinished(uid: string, id: string, done: boolean) {
-  const { db } = await firebase();
-  await setDoc(doc(db, 'users', uid, 'saved', id), { readAt: done ? serverTimestamp() : deleteField() }, { merge: true });
+  await markRead(uid, id, done, { saved: true });
 }
 
 /** Replace mr-img:<n> tokens with object URLs for the downloaded blobs. */

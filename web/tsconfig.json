@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -12,11 +16,25 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": [
+      "vite/client",
+      "vite-plugin-pwa/client"
+    ],
     "paths": {
-      "@shared": ["../shared/src/index.ts"],
-      "@shared/*": ["../shared/src/*"]
+      "@shared": [
+        "../shared/src/index.ts"
+      ],
+      "@shared/*": [
+        "../shared/src/*"
+      ]
     }
   },
-  "include": ["src", "vite.config.ts", "../shared/src"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "../shared/src"
+  ],
+  "exclude": [
+    "src/sw.ts"
+  ]
 }
