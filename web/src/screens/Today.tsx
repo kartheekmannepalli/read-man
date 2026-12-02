@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import type { Article } from '@shared';
+import { buildEditionNow } from '../firebase';
+import { saveArticle, unsaveArticle } from '../data';
+import { useLatestEdition, useSaved } from '../hooks';
+import { ArticleCard } from '../components/ArticleCard';
+
+const dateFmt = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+function greeting(d = new Date()): string {
+  const h = d.getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export function Today({ uid }: { uid: string }) {
+  const edition = useLatestEdition(uid);
+  const saved = useSaved(uid);
+  const savedIds = new Set(saved.status === 'ready' ? saved.data.map((s) => s.id) : []);
+  const [building, setBuilding] = useState(false);
+  const [buildMsg, setBuildMsg] = useState<string | null>(null);
+
+  async function toggleSave(a: Article, save: boolean) {
+    if (save) await saveArticle(uid, a);
+    else await unsaveArticle(uid, a.id);
+  }
+
+  async function build() {
+    setBuilding(true);
+    setBuildMsg(null);
+    try {
+      const r = await buildEditionNow();
+      if (!r.picks) setBuildMsg(`Checked ${r.feeds} sources but found nothing fresh. Try again later.`);
+    } catch (e) {
+      setBuildMsg((e as Error).message || 'Something went wrong.');
+    } finally {
+      setBuilding(false);
+    }
+  }
+
+  const ed = edition.status === 'ready' ? edition.data : null;
+  const editionDay = ed ? new Date(`${ed.edition.date}T12:00:00`) : new Date();
+
+  return (
+    <main className="app">
+      <header className="screen-header">
+        <p className="eyebrow">{dateFmt.format(editionDay)}</p>
+        <h1 className="screen-title">{greeting()}</h1>
+        {ed && ed.picks.length > 0 && (
+          <p className="lede">
+            {ed.picks.length} picks for today{ed.challenge.length ? `, plus ${ed.challenge.length} from outside your bubble` : ''}.
+          </p>
+        )}
+      </header>
+
+      {edition.status === 'loading' && (
+        <div className="cards" aria-busy="true" aria-label="Loading today’s edition">
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
+      )}
+
+      {edition.status === 'error' && <p className="error">Couldn’t load your edition: {edition.error.message}</p>}
+
+      {edition.status === 'ready' && !ed && (
+        <div className="empty">
+          <h2>Your first edition is on its way</h2>
+          <p>A fresh edition is built every morning at 5:30 AM Pacific. Want one right now?</p>
+          <button className="btn primary" onClick={build} disabled={building}>
+            {building ? 'Reading the news…' : 'Build today’s edition'}
+          </button>
+          {buildMsg && <p className="error" style={{ marginTop: 12 }}>{buildMsg}</p>}
+        </div>
+      )}
+
+      {ed && (
+        <>
+          <div className="section-label">
+            <span>Today’s picks</span>
+          </div>
+          <div className="cards">
+            {ed.picks.map((a) => (
+              <ArticleCard
+                key={a.id}
+                article={a}
+                why={ed.edition.why?.[a.id]}
+                saved={savedIds.has(a.id)}
+                onToggleSave={toggleSave}
+              />
+            ))}
+          </div>
+
+          {ed.challenge.length > 0 && (
+            <>
+              <div className="section-label">
+                <span>Outside your bubble</span>
+                <small>From the other side</small>
+              </div>
+              <div className="cards">
+                {ed.challenge.map((a) => (
+                  <ArticleCard
+                    key={a.id}
+                    article={a}
+                    challenge
+                    why={ed.edition.why?.[a.id]}
+                    saved={savedIds.has(a.id)}
+                    onToggleSave={toggleSave}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          <div style={{ textAlign: 'center', marginTop: 24 }}>
+            <button className="btn-text" onClick={build} disabled={building}>
+              {building ? 'Rebuilding…' : 'Rebuild today’s edition'}
+            </button>
+            {buildMsg && <p className="error">{buildMsg}</p>}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

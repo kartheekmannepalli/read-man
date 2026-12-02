@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Saved article bodies and images are private to the owner and written only by
+// Cloud Functions. Run `npm run configure -- --owner <uid>` to fill in OWNER_UID.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /articles/{articleId}/{allPaths=**} {
+      allow read: if request.auth != null && request.auth.uid == 'OWNER_UID';
+      allow write: if false;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
