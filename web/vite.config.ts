@@ -9,7 +9,11 @@ export default defineConfig({
       '@shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
     },
   },
-  server: { fs: { allow: ['..'] } },
+  server: {
+    fs: { allow: ['..'] },
+    // With emulators running, /api goes to the functions emulator (Hosting does this in production).
+    proxy: { '/api': { target: 'http://127.0.0.1:5001', rewrite: (p) => `/read-man/us-west1/api${p}` } },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -33,7 +37,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         // Firebase Hosting reserved URLs (auth handler, init.json) must reach the network.
-        navigateFallbackDenylist: [/^\/__\//],
+        navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
     }),

@@ -123,8 +123,8 @@ describe('rank', () => {
     expect(r.challenge).toHaveLength(2);
     const sides = r.challenge.map((c) => c.article.bias);
     expect(sides).toEqual(['Left', 'Right']);
-    expect(sides.some((b) => b.includes('Left'))).toBe(true);
-    expect(sides.some((b) => b.includes('Right'))).toBe(true);
+    expect(sides.some((b) => b!.includes('Left'))).toBe(true);
+    expect(sides.some((b) => b!.includes('Right'))).toBe(true);
   });
 
   it('caps same-story coverage at 2 picks', () => {

@@ -5,10 +5,14 @@ import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { defineString } from 'firebase-functions/params';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { editionDate, EDITION_TIME_ZONE, TOPICS, type Candidate, type Outlet, type Topic } from '@shared';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { editionDate, EDITION_TIME_ZONE, TOPICS, type Candidate, type Outlet, type SavedItem, type Topic } from '@shared';
 import { collectFeed as fetchFeed, collectGdelt, collectHackerNews } from './lib/collect';
 import { rank } from './lib/rank';
+import { processSave, recordSave } from './lib/save';
+import { handleApi } from './api';
 import { loadOutlets, loadPrefs, readCandidates, syncOutlets, writeCandidates, writeEdition } from './lib/store';
 
 // Same region as Firestore/Storage. Must match FUNCTIONS_REGION in web/src/firebase.ts.
@@ -156,3 +160,34 @@ export const buildEditionNow = onCall({ timeoutSeconds: 300, memory: '512MiB' },
     challenge: result?.challenge.length ?? 0,
   };
 });
+
+// ------------------------------------------------------------------ week 2: save
+
+/** POST /api/save {url}: paste-link, share target, iOS Shortcut, bookmarklet. Served via a Hosting rewrite. */
+export const api = onRequest({ timeoutSeconds: 30, memory: '256MiB' }, (req, res) =>
+  handleApi(req, res, { db, ownerUid: () => OWNER_UID.value() }),
+);
+
+/**
+ * Whenever a saved item becomes "pending" (new save, or the client retrying), fetch the page,
+ * extract it with Readability, store body + images in Cloud Storage and mark it ready.
+ */
+export const processSavedArticle = onDocumentWritten(
+  { document: 'users/{uid}/saved/{articleId}', timeoutSeconds: 120, memory: '1GiB', retry: false },
+  async (event) => {
+    const after = event.data?.after.data() as SavedItem | undefined;
+    const before = event.data?.before.data() as SavedItem | undefined;
+    if (!after || after.status !== 'pending' || before?.status === 'pending') return;
+    const { uid, articleId } = event.params;
+    if (uid !== OWNER_UID.value()) return;
+    const outlets = await loadOutlets(db);
+    try {
+      const result = await processSave(db, getStorage().bucket(), articleId, after, outlets);
+      await recordSave(db, uid, articleId, result);
+      logger.info('Saved article processed', { articleId, status: result.outcome.status });
+    } catch (e) {
+      logger.error('Save failed', { articleId, error: (e as Error).message });
+      await recordSave(db, uid, articleId, { outcome: { status: 'failed', error: 'Something went wrong saving this page.' } });
+    }
+  },
+);
