@@ -1,6 +1,7 @@
 import { deleteDoc, deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { editionDate, type Article, type Prefs } from '@shared';
+import { editionDate, type Article, type Highlight, type Prefs } from '@shared';
 import { firebase } from './firebase';
+import { queueLink, queuedLinks, unqueueLink } from './offline';
 
 export async function savePrefs(uid: string, prefs: Partial<Prefs>, opts: { onboard?: boolean } = {}) {
   const { db } = await firebase();
@@ -30,9 +31,12 @@ export async function unsaveArticle(uid: string, articleId: string) {
   await deleteDoc(doc(db, 'users', uid, 'saved', articleId));
 }
 
+export type SaveLinkResult = { id: string; status: string; queued?: false } | { queued: true };
+
 /** POST /api/save. Used by the paste box and the share target. */
-export async function saveLink(url: string, source: 'link' | 'share' = 'link'): Promise<{ id: string; status: string }> {
+async function postSave(url: string, source: 'link' | 'share'): Promise<{ id: string; status: string }> {
   const { auth } = await firebase();
+  await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in first.');
   const res = await fetch('/api/save', {
@@ -41,8 +45,71 @@ export async function saveLink(url: string, source: 'link' | 'share' = 'link'): 
     body: JSON.stringify({ url, source }),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `Couldn’t save (${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(body.error || `Couldn’t save (${res.status}).`), { status: res.status });
   return body;
+}
+
+/**
+ * Save a link. Offline (or the network drops), it's queued on this device and
+ * sent by flushOutbox() when the connection is back.
+ */
+export async function saveLink(url: string, source: 'link' | 'share' = 'link'): Promise<SaveLinkResult> {
+  if (!navigator.onLine) {
+    await queueLink(url, source);
+    return { queued: true };
+  }
+  try {
+    return await postSave(url, source);
+  } catch (e) {
+    // fetch() rejects with a TypeError on network failure; HTTP errors carry a status.
+    if (e instanceof TypeError) {
+      await queueLink(url, source);
+      return { queued: true };
+    }
+    throw e;
+  }
+}
+
+let flushing = false;
+/** Send links queued while offline. Bad links are dropped so one can't block the rest. */
+export async function flushOutbox(): Promise<number> {
+  if (flushing || !navigator.onLine) return 0;
+  flushing = true;
+  let sent = 0;
+  try {
+    for (const q of await queuedLinks()) {
+      try {
+        await postSave(q.url, q.source);
+        await unqueueLink(q.url);
+        sent++;
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        if (status && status >= 400 && status < 500 && status !== 401) await unqueueLink(q.url);
+        else break; // still offline or signed out: try again later
+      }
+    }
+  } finally {
+    flushing = false;
+  }
+  return sent;
+}
+
+/** Hide from To read / Finished without deleting (or bring it back). */
+export async function setArchived(uid: string, articleId: string, archived: boolean) {
+  const { db } = await firebase();
+  await setDoc(doc(db, 'users', uid, 'saved', articleId), { archivedAt: archived ? serverTimestamp() : deleteField() }, { merge: true });
+}
+
+/** Reading position, 0–1. */
+export async function saveProgress(uid: string, articleId: string, progress: number) {
+  const { db } = await firebase();
+  const p = Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 1000;
+  await setDoc(doc(db, 'users', uid, 'saved', articleId), { progress: p }, { merge: true });
+}
+
+export async function saveHighlights(uid: string, articleId: string, highlights: Highlight[]) {
+  const { db } = await firebase();
+  await setDoc(doc(db, 'users', uid, 'saved', articleId), { highlights }, { merge: true });
 }
 
 /** Re-queue a failed save; the backend trigger picks it up again. */

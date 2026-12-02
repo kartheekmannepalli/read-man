@@ -215,7 +215,11 @@ export async function requestSave(
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const cur = snap.data() as SavedItem | undefined;
-    if (cur && (cur.status === 'ready' || cur.status === 'pending')) return { id, status: cur.status };
+    if (cur && (cur.status === 'ready' || cur.status === 'pending')) {
+      // Saving an archived article again brings it back to the list.
+      if (cur.archivedAt) tx.set(ref, { archivedAt: FieldValue.delete() }, { merge: true });
+      return { id, status: cur.status };
+    }
     tx.set(
       ref,
       cur

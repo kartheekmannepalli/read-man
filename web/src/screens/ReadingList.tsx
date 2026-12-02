@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { SavedEntry } from '../hooks';
 import { useSavedState } from '../saved-context';
-import { retrySave, saveLink, unsaveArticle } from '../data';
+import { retrySave, saveLink, setArchived, unsaveArticle } from '../data';
+import { exportMarkdown } from '../export';
 
 const STATUS_LABEL: Record<SavedEntry['status'], string> = {
   pending: 'Saving…',
@@ -10,9 +11,29 @@ const STATUS_LABEL: Record<SavedEntry['status'], string> = {
   failed: 'Couldn’t save',
 };
 
+type View = 'unread' | 'finished' | 'archived';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'unread', label: 'To read' },
+  { id: 'finished', label: 'Finished' },
+  { id: 'archived', label: 'Archived' },
+];
+
 interface Props {
   uid: string;
   onOpen: (articleId: string) => void;
+}
+
+function viewOf(s: SavedEntry): View {
+  if (s.archivedAt) return 'archived';
+  return s.readAt ? 'finished' : 'unread';
+}
+
+/** Lower-case text a search can match: title, outlet, link, excerpt, highlights and notes. */
+function haystack(s: SavedEntry): string {
+  return [s.title, s.outlet, s.url, s.excerpt, ...(s.highlights ?? []).flatMap((h) => [h.text, h.note])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 }
 
 export function ReadingList({ uid, onOpen }: Props) {
@@ -20,6 +41,9 @@ export function ReadingList({ uid, onOpen }: Props) {
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [view, setView] = useState<View>('unread');
+  const [q, setQ] = useState('');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -27,9 +51,13 @@ export function ReadingList({ uid, onOpen }: Props) {
     if (!url) return;
     setBusy(true);
     setErr(null);
+    setNote(null);
     try {
-      await saveLink(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+      const r = await saveLink(/^https?:\/\//i.test(url) ? url : `https://${url}`);
       setLink('');
+      setView('unread');
+      if (r.queued) setNote('You’re offline. The link is saved on this device and goes to your list when you’re back online.');
+      else if (r.status === 'ready') setNote('That one’s already in your list.');
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -37,9 +65,18 @@ export function ReadingList({ uid, onOpen }: Props) {
     }
   }
 
-  const items = saved.status === 'ready' ? saved.data : [];
-  const unread = items.filter((s) => !s.readAt);
-  const finished = items.filter((s) => s.readAt);
+  const items = useMemo(() => (saved.status === 'ready' ? saved.data : []), [saved]);
+  const counts = useMemo(() => {
+    const c: Record<View, number> = { unread: 0, finished: 0, archived: 0 };
+    for (const s of items) c[viewOf(s)]++;
+    return c;
+  }, [items]);
+  const query = q.trim().toLowerCase();
+  // A search looks across all three views, so nothing hides behind the wrong tab.
+  const shown = query
+    ? items.filter((s) => query.split(/\s+/).every((w) => haystack(s).includes(w)))
+    : items.filter((s) => viewOf(s) === view);
+  const withHighlights = items.filter((s) => s.highlights?.length);
 
   return (
     <main className="app list">
@@ -66,35 +103,61 @@ export function ReadingList({ uid, onOpen }: Props) {
         </button>
       </form>
       {err && <p className="error">{err}</p>}
+      {note && <p className="field-hint">{note}</p>}
 
       {saved.status === 'loading' && <div className="skeleton" style={{ marginTop: 16 }} />}
       {saved.status === 'error' && <p className="error">{saved.error.message}</p>}
       {saved.status === 'ready' && items.length === 0 && (
         <div className="empty">
           <h2>Nothing saved yet</h2>
-          <p>Tap Save on a pick in Today, or paste a link above.</p>
+          <p>Tap Save on a pick in Today, paste a link above, or share a page to Morning Read from another app.</p>
         </div>
       )}
 
-      {unread.length > 0 && (
-        <div className="section-label">
-          <span>To read</span>
-          <small>{unread.length}</small>
+      {items.length > 0 && (
+        <div className="list-tools">
+          <label htmlFor="search" className="visually-hidden">
+            Search your reading list
+          </label>
+          <input
+            id="search"
+            className="search"
+            type="search"
+            placeholder="Search titles, outlets, highlights"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {!query && (
+            <div className="segmented" role="radiogroup" aria-label="Show">
+              {VIEWS.map((v) => (
+                <button key={v.id} role="radio" className="opt" aria-checked={view === v.id} onClick={() => setView(v.id)}>
+                  {v.label} <span className="count">{counts[v.id]}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {unread.map((s) => (
-        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
-      ))}
 
-      {finished.length > 0 && (
-        <div className="section-label">
-          <span>Finished</span>
-          <small>{finished.length}</small>
+      {query && <p className="field-hint">{shown.length === 1 ? '1 match' : `${shown.length} matches`}</p>}
+      {items.length > 0 && !query && shown.length === 0 && (
+        <p className="muted" style={{ marginTop: 20 }}>
+          {view === 'unread' ? 'All caught up.' : view === 'finished' ? 'Nothing finished yet.' : 'Nothing archived.'}
+        </p>
+      )}
+      <div className="list">
+        {shown.map((s) => (
+          <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
+        ))}
+      </div>
+
+      {items.length > 0 && !query && (
+        <div style={{ marginTop: 28 }}>
+          <button className="btn-text" onClick={() => exportMarkdown(items)}>
+            {withHighlights.length ? 'Export reading list and highlights' : 'Export reading list'} (Markdown)
+          </button>
         </div>
       )}
-      {finished.map((s) => (
-        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
-      ))}
     </main>
   );
 }
@@ -102,7 +165,12 @@ export function ReadingList({ uid, onOpen }: Props) {
 function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: (id: string) => void; offline: boolean }) {
   const title = s.title || hostOf(s.url);
   const ready = s.status === 'ready';
-  const meta = [s.outlet || hostOf(s.url), s.minutes ? `${s.minutes} min` : null].filter(Boolean).join(' · ');
+  const progress = !s.readAt && s.progress && s.progress > 0.02 ? s.progress : 0;
+  const left = progress && s.minutes ? Math.max(1, Math.round(s.minutes * (1 - progress))) : null;
+  const meta = [s.outlet || hostOf(s.url), left ? `${left} min left` : s.minutes ? `${s.minutes} min` : null]
+    .filter(Boolean)
+    .join(' · ');
+  const nHigh = s.highlights?.length ?? 0;
   return (
     <div className={`list-item${s.readAt ? ' done' : ''}`}>
       <div className="list-main">
@@ -117,9 +185,15 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
         )}
         <div className="list-meta">
           <span>{meta}</span>
+          {nHigh > 0 && <span>{nHigh === 1 ? '1 highlight' : `${nHigh} highlights`}</span>}
           {ready && offline && <span className="offline-dot" title="Available offline">Offline</span>}
           {!ready && <span className={`chip ${s.status === 'pending' ? 'center' : 'note'}`}>{STATUS_LABEL[s.status]}</span>}
         </div>
+        {progress > 0 && (
+          <div className="progress" role="progressbar" aria-label="Read so far" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+        )}
         {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}
       </div>
       <div className="list-actions">
@@ -128,8 +202,17 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
             Retry
           </button>
         )}
-        <button className="btn-text muted-btn" onClick={() => unsaveArticle(uid, s.id)} aria-label={`Remove ${title}`}>
-          Remove
+        <button className="btn-text muted-btn" onClick={() => setArchived(uid, s.id, !s.archivedAt)} aria-label={`${s.archivedAt ? 'Unarchive' : 'Archive'} ${title}`}>
+          {s.archivedAt ? 'Unarchive' : 'Archive'}
+        </button>
+        <button
+          className="btn-text muted-btn"
+          onClick={() => {
+            if (nHigh === 0 || confirm(`Delete “${title}” and its ${nHigh === 1 ? 'highlight' : `${nHigh} highlights`}?`)) unsaveArticle(uid, s.id);
+          }}
+          aria-label={`Delete ${title}`}
+        >
+          Delete
         </button>
       </div>
     </div>
