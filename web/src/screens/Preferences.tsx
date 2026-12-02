@@ -4,7 +4,7 @@ import { savePrefs } from '../data';
 import { signOut } from '../firebase';
 import { SaveFromAnywhere } from '../components/SaveFromAnywhere';
 import { PushToggle } from '../components/PushToggle';
-import { DeliveryFields, LeaningField, TopicsField } from '../components/PrefsFields';
+import { DeliveryFields, LeaningField, RegionsField, TopicsField } from '../components/PrefsFields';
 
 export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
   // Changes save immediately; the Firestore listener feeds them back in.
@@ -33,6 +33,7 @@ export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
 
       <PushToggle uid={user.uid} deliverAt={prefs.deliverAt} />
 
+      <RegionsField prefs={prefs} set={set} />
       <TopicsField prefs={prefs} set={set} />
       <DeliveryFields prefs={prefs} set={set} />
       <LeaningField prefs={prefs} set={set} />

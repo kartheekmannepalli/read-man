@@ -26,7 +26,7 @@ const now = new Date();
 const outlets = new Map<string, Outlet>(
   (['a.com', 'b.com', 'c.com', 'd.com'] as const).map((d, i) => [
     d,
-    { domain: d, name: d, bias: (['Center', 'Center', 'Lean Right', 'Right'] as const)[i], paywall: 'none', feeds: [] },
+    { domain: d, name: d, bias: (['Center', 'Center', 'Lean Right', 'Right'] as const)[i], paywall: 'none', region: 'US', feeds: [] },
   ]),
 );
 let n = 0;
@@ -49,7 +49,7 @@ const cands = [
   cand('c.com', 'Congress weighs a tax plan'),
   cand('d.com', 'Lawmakers debate immigration'),
 ];
-const prefs: Prefs = { ...DEFAULT_PREFS, leaning: 'Lean Left', topics: ['AI & Tech'], picksPerDay: 3, challenge: 1 };
+const prefs: Prefs = { ...DEFAULT_PREFS, regions: undefined, leaning: 'Lean Left', topics: ['AI & Tech'], picksPerDay: 3, challenge: 1 };
 const deps = { db: {} as never, apiKey: 'k', monthlyCapUsd: 5, date: '2026-12-02' };
 
 beforeEach(() => {

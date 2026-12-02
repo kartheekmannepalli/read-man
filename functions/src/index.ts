@@ -42,9 +42,9 @@ const BUILD_DELAY_MIN = 15;
 type CollectJob =
   | { kind: 'rss'; date: string; domain: string; feedUrl: string }
   | { kind: 'hn'; date: string }
-  | { kind: 'gdelt'; date: string; topic: Topic };
+  | { kind: 'gdelt'; date: string; topic: Topic; country?: string };
 
-function jobsFor(date: string, outlets: Map<string, Outlet>, topics: Topic[]): CollectJob[] {
+function jobsFor(date: string, outlets: Map<string, Outlet>, topics: Topic[], wantIndia = true): CollectJob[] {
   const jobs: CollectJob[] = [];
   for (const o of outlets.values()) {
     if (o.paywall === 'hard') continue; // never picked, so don't fetch
@@ -52,6 +52,8 @@ function jobsFor(date: string, outlets: Map<string, Outlet>, topics: Topic[]): C
   }
   jobs.push({ kind: 'hn', date });
   for (const t of topics) jobs.push({ kind: 'gdelt', date, topic: t });
+  // Indian outlets for the same topics, so India picks aren't limited to the RSS feeds.
+  if (wantIndia) for (const t of topics) jobs.push({ kind: 'gdelt', date, topic: t, country: 'IN' });
   return jobs;
 }
 
@@ -67,7 +69,7 @@ async function runJob(job: CollectJob, outlets: Map<string, Outlet>): Promise<Ca
     case 'hn':
       return collectHackerNews(known);
     case 'gdelt':
-      return collectGdelt(job.topic, known);
+      return collectGdelt(job.topic, known, new Date(), job.country);
   }
 }
 
@@ -112,7 +114,7 @@ export const morningCollect = onSchedule(
     await syncOutlets(db);
     const outlets = await loadOutlets(db);
     const prefs = await loadPrefs(db, OWNER_UID.value());
-    const jobs = jobsFor(date, outlets, prefs?.topics ?? [...TOPICS]);
+    const jobs = jobsFor(date, outlets, prefs?.topics ?? [...TOPICS], (prefs?.regions?.India ?? 1) > 0);
 
     const collectQueue = getFunctions().taskQueue<CollectJob>(`locations/${REGION}/functions/collectFeed`);
     await Promise.all(jobs.map((j) => collectQueue.enqueue(j, { dispatchDeadlineSeconds: 60 })));
@@ -166,7 +168,7 @@ export const buildEditionNow = onCall({ timeoutSeconds: 540, memory: '2GiB', sec
   const prefs = await loadPrefs(db, req.auth.uid);
   if (!prefs) throw new HttpsError('failed-precondition', 'Finish onboarding first.');
 
-  const jobs = jobsFor(date, outlets, prefs.topics);
+  const jobs = jobsFor(date, outlets, prefs.topics, (prefs.regions?.India ?? 0) > 0);
   const all: Candidate[] = [];
   let failed = 0;
   const CONCURRENCY = 8;

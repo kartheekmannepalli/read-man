@@ -1,119 +1,46 @@
 [
-  { "domain": "theguardian.com", "name": "The Guardian", "bias": "Lean Left", "paywall": "none", "feeds": [
-    { "url": "https://www.theguardian.com/world/rss", "topic": "World" },
-    { "url": "https://www.theguardian.com/us-news/us-politics/rss", "topic": "Politics" },
-    { "url": "https://www.theguardian.com/technology/rss", "topic": "AI & Tech" },
-    { "url": "https://www.theguardian.com/science/rss", "topic": "Science" },
-    { "url": "https://www.theguardian.com/news/series/the-long-read/rss", "topic": "Long reads" },
-    { "url": "https://www.theguardian.com/culture/rss", "topic": "Culture" }
-  ]},
-  { "domain": "npr.org", "name": "NPR", "bias": "Lean Left", "paywall": "none", "feeds": [
-    { "url": "https://feeds.npr.org/1004/rss.xml", "topic": "World" },
-    { "url": "https://feeds.npr.org/1014/rss.xml", "topic": "Politics" },
-    { "url": "https://feeds.npr.org/1019/rss.xml", "topic": "AI & Tech" },
-    { "url": "https://feeds.npr.org/1007/rss.xml", "topic": "Science" },
-    { "url": "https://feeds.npr.org/1006/rss.xml", "topic": "Business" },
-    { "url": "https://feeds.npr.org/1128/rss.xml", "topic": "Health" },
-    { "url": "https://feeds.npr.org/1008/rss.xml", "topic": "Culture" }
-  ]},
-  { "domain": "nytimes.com", "name": "The New York Times", "bias": "Lean Left", "paywall": "metered", "feeds": [
-    { "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "topic": "World" },
-    { "url": "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml", "topic": "Politics" },
-    { "url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "topic": "AI & Tech" },
-    { "url": "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml", "topic": "Science" },
-    { "url": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml", "topic": "Health" }
-  ]},
-  { "domain": "theatlantic.com", "name": "The Atlantic", "bias": "Lean Left", "paywall": "metered", "feeds": [
-    { "url": "https://www.theatlantic.com/feed/all/", "topic": "Long reads" }
-  ]},
-  { "domain": "vox.com", "name": "Vox", "bias": "Left", "paywall": "none", "feeds": [
-    { "url": "https://www.vox.com/rss/index.xml" }
-  ]},
-  { "domain": "newyorker.com", "name": "The New Yorker", "bias": "Left", "paywall": "metered", "feeds": [
-    { "url": "https://www.newyorker.com/feed/everything", "topic": "Long reads" }
-  ]},
-  { "domain": "motherjones.com", "name": "Mother Jones", "bias": "Left", "paywall": "none", "feeds": [
-    { "url": "https://www.motherjones.com/feed/", "topic": "Politics" }
-  ]},
-  { "domain": "arstechnica.com", "name": "Ars Technica", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://feeds.arstechnica.com/arstechnica/index", "topic": "AI & Tech" }
-  ]},
-  { "domain": "theverge.com", "name": "The Verge", "bias": "Lean Left", "paywall": "none", "feeds": [
-    { "url": "https://www.theverge.com/rss/index.xml", "topic": "AI & Tech" }
-  ]},
-  { "domain": "bbc.co.uk", "name": "BBC News", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "topic": "World" },
-    { "url": "https://feeds.bbci.co.uk/news/technology/rss.xml", "topic": "AI & Tech" },
-    { "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "topic": "Science" },
-    { "url": "https://feeds.bbci.co.uk/news/business/rss.xml", "topic": "Business" },
-    { "url": "https://feeds.bbci.co.uk/news/health/rss.xml", "topic": "Health" },
-    { "url": "https://feeds.bbci.co.uk/sport/rss.xml", "topic": "Sports" }
-  ]},
-  { "domain": "axios.com", "name": "Axios", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://api.axios.com/feed/" }
-  ]},
-  { "domain": "csmonitor.com", "name": "The Christian Science Monitor", "bias": "Center", "paywall": "metered", "feeds": [
-    { "url": "https://rss.csmonitor.com/feeds/all" }
-  ]},
-  { "domain": "thehill.com", "name": "The Hill", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://thehill.com/news/feed/", "topic": "Politics" }
-  ]},
-  { "domain": "nature.com", "name": "Nature", "bias": "Center", "paywall": "metered", "feeds": [
-    { "url": "https://www.nature.com/nature.rss", "topic": "Science" }
-  ]},
-  { "domain": "quantamagazine.org", "name": "Quanta Magazine", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://www.quantamagazine.org/feed/", "topic": "Science" }
-  ]},
-  { "domain": "technologyreview.com", "name": "MIT Technology Review", "bias": "Center", "paywall": "metered", "feeds": [
-    { "url": "https://www.technologyreview.com/feed/", "topic": "AI & Tech" }
-  ]},
-  { "domain": "space.com", "name": "Space.com", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://www.space.com/feeds/all", "topic": "Space" }
-  ]},
-  { "domain": "nasa.gov", "name": "NASA", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://www.nasa.gov/news-release/feed/", "topic": "Space" }
-  ]},
-  { "domain": "statnews.com", "name": "STAT", "bias": "Center", "paywall": "metered", "feeds": [
-    { "url": "https://www.statnews.com/feed/", "topic": "Health" }
-  ]},
-  { "domain": "espn.com", "name": "ESPN", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://www.espn.com/espn/rss/news", "topic": "Sports" }
-  ]},
-  { "domain": "news.ycombinator.com", "name": "Hacker News", "bias": "Center", "paywall": "none", "feeds": [] },
-  { "domain": "aeon.co", "name": "Aeon", "bias": "Center", "paywall": "none", "feeds": [
-    { "url": "https://aeon.co/feed.rss", "topic": "Long reads" }
-  ]},
-  { "domain": "economist.com", "name": "The Economist", "bias": "Center", "paywall": "hard", "feeds": [
-    { "url": "https://www.economist.com/the-world-this-week/rss.xml", "topic": "World" }
-  ]},
-  { "domain": "wsj.com", "name": "The Wall Street Journal", "bias": "Lean Right", "paywall": "hard", "feeds": [
-    { "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml", "topic": "World" }
-  ]},
-  { "domain": "reason.com", "name": "Reason", "bias": "Lean Right", "paywall": "none", "feeds": [
-    { "url": "https://reason.com/feed/" }
-  ]},
-  { "domain": "thedispatch.com", "name": "The Dispatch", "bias": "Lean Right", "paywall": "metered", "feeds": [
-    { "url": "https://thedispatch.com/feed/", "topic": "Politics" }
-  ]},
-  { "domain": "thefp.com", "name": "The Free Press", "bias": "Lean Right", "paywall": "metered", "feeds": [
-    { "url": "https://www.thefp.com/feed" }
-  ]},
-  { "domain": "city-journal.org", "name": "City Journal", "bias": "Lean Right", "paywall": "none", "feeds": [
-    { "url": "https://www.city-journal.org/feed", "topic": "Long reads" }
-  ]},
-  { "domain": "washingtonexaminer.com", "name": "Washington Examiner", "bias": "Right", "paywall": "none", "feeds": [
-    { "url": "https://www.washingtonexaminer.com/feed/", "topic": "Politics" }
-  ]},
-  { "domain": "nationalreview.com", "name": "National Review", "bias": "Right", "paywall": "metered", "feeds": [
-    { "url": "https://www.nationalreview.com/feed/" }
-  ]},
-  { "domain": "foxnews.com", "name": "Fox News", "bias": "Right", "paywall": "none", "feeds": [
-    { "url": "https://moxie.foxnews.com/google-publisher/world.xml", "topic": "World" },
-    { "url": "https://moxie.foxnews.com/google-publisher/politics.xml", "topic": "Politics" },
-    { "url": "https://moxie.foxnews.com/google-publisher/science.xml", "topic": "Science" },
-    { "url": "https://moxie.foxnews.com/google-publisher/tech.xml", "topic": "AI & Tech" }
-  ]},
-  { "domain": "nypost.com", "name": "New York Post", "bias": "Lean Right", "paywall": "none", "feeds": [
-    { "url": "https://nypost.com/feed/" }
-  ]}
+  {"domain": "theguardian.com", "name": "The Guardian", "bias": "Lean Left", "paywall": "none", "region": "World", "feeds": [{"url": "https://www.theguardian.com/world/rss", "topic": "World", "region": "World"}, {"url": "https://www.theguardian.com/us-news/us-politics/rss", "topic": "Politics", "region": "US"}, {"url": "https://www.theguardian.com/technology/rss", "topic": "AI & Tech"}, {"url": "https://www.theguardian.com/science/rss", "topic": "Science"}, {"url": "https://www.theguardian.com/news/series/the-long-read/rss", "topic": "Long reads"}, {"url": "https://www.theguardian.com/culture/rss", "topic": "Culture"}]},
+  {"domain": "npr.org", "name": "NPR", "bias": "Lean Left", "paywall": "none", "region": "US", "feeds": [{"url": "https://feeds.npr.org/1004/rss.xml", "topic": "World", "region": "World"}, {"url": "https://feeds.npr.org/1014/rss.xml", "topic": "Politics", "region": "US"}, {"url": "https://feeds.npr.org/1019/rss.xml", "topic": "AI & Tech"}, {"url": "https://feeds.npr.org/1007/rss.xml", "topic": "Science"}, {"url": "https://feeds.npr.org/1006/rss.xml", "topic": "Business"}, {"url": "https://feeds.npr.org/1128/rss.xml", "topic": "Health"}, {"url": "https://feeds.npr.org/1008/rss.xml", "topic": "Culture"}]},
+  {"domain": "nytimes.com", "name": "The New York Times", "bias": "Lean Left", "paywall": "metered", "region": "US", "feeds": [{"url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "topic": "World", "region": "World"}, {"url": "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml", "topic": "Politics", "region": "US"}, {"url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "topic": "AI & Tech"}, {"url": "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml", "topic": "Science"}, {"url": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml", "topic": "Health"}]},
+  {"domain": "theatlantic.com", "name": "The Atlantic", "bias": "Lean Left", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.theatlantic.com/feed/all/", "topic": "Long reads"}]},
+  {"domain": "vox.com", "name": "Vox", "bias": "Left", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.vox.com/rss/index.xml"}]},
+  {"domain": "newyorker.com", "name": "The New Yorker", "bias": "Left", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.newyorker.com/feed/everything", "topic": "Long reads"}]},
+  {"domain": "motherjones.com", "name": "Mother Jones", "bias": "Left", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.motherjones.com/feed/", "topic": "Politics"}]},
+  {"domain": "arstechnica.com", "name": "Ars Technica", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://feeds.arstechnica.com/arstechnica/index", "topic": "AI & Tech"}]},
+  {"domain": "theverge.com", "name": "The Verge", "bias": "Lean Left", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.theverge.com/rss/index.xml", "topic": "AI & Tech"}]},
+  {"domain": "bbc.co.uk", "name": "BBC News", "bias": "Center", "paywall": "none", "region": "World", "feeds": [{"url": "https://feeds.bbci.co.uk/news/world/rss.xml", "topic": "World", "region": "World"}, {"url": "https://feeds.bbci.co.uk/news/technology/rss.xml", "topic": "AI & Tech"}, {"url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "topic": "Science"}, {"url": "https://feeds.bbci.co.uk/news/business/rss.xml", "topic": "Business"}, {"url": "https://feeds.bbci.co.uk/news/health/rss.xml", "topic": "Health"}, {"url": "https://feeds.bbci.co.uk/sport/rss.xml", "topic": "Sports"}]},
+  {"domain": "axios.com", "name": "Axios", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://api.axios.com/feed/"}]},
+  {"domain": "csmonitor.com", "name": "The Christian Science Monitor", "bias": "Center", "paywall": "metered", "region": "World", "feeds": [{"url": "https://rss.csmonitor.com/feeds/all"}]},
+  {"domain": "thehill.com", "name": "The Hill", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://thehill.com/news/feed/", "topic": "Politics", "region": "US"}]},
+  {"domain": "nature.com", "name": "Nature", "bias": "Center", "paywall": "metered", "region": "World", "feeds": [{"url": "https://www.nature.com/nature.rss", "topic": "Science"}]},
+  {"domain": "quantamagazine.org", "name": "Quanta Magazine", "bias": "Center", "paywall": "none", "region": "World", "feeds": [{"url": "https://www.quantamagazine.org/feed/", "topic": "Science"}]},
+  {"domain": "technologyreview.com", "name": "MIT Technology Review", "bias": "Center", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.technologyreview.com/feed/", "topic": "AI & Tech"}]},
+  {"domain": "space.com", "name": "Space.com", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.space.com/feeds/all", "topic": "Space"}]},
+  {"domain": "nasa.gov", "name": "NASA", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.nasa.gov/news-release/feed/", "topic": "Space"}]},
+  {"domain": "statnews.com", "name": "STAT", "bias": "Center", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.statnews.com/feed/", "topic": "Health"}]},
+  {"domain": "espn.com", "name": "ESPN", "bias": "Center", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.espn.com/espn/rss/news", "topic": "Sports"}]},
+  {"domain": "news.ycombinator.com", "name": "Hacker News", "bias": "Center", "paywall": "none", "region": "US", "feeds": []},
+  {"domain": "aeon.co", "name": "Aeon", "bias": "Center", "paywall": "none", "region": "World", "feeds": [{"url": "https://aeon.co/feed.rss", "topic": "Long reads"}]},
+  {"domain": "economist.com", "name": "The Economist", "bias": "Center", "paywall": "hard", "region": "World", "feeds": [{"url": "https://www.economist.com/the-world-this-week/rss.xml", "topic": "World", "region": "World"}]},
+  {"domain": "wsj.com", "name": "The Wall Street Journal", "bias": "Lean Right", "paywall": "hard", "region": "US", "feeds": [{"url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml", "topic": "World", "region": "World"}]},
+  {"domain": "reason.com", "name": "Reason", "bias": "Lean Right", "paywall": "none", "region": "US", "feeds": [{"url": "https://reason.com/feed/"}]},
+  {"domain": "thedispatch.com", "name": "The Dispatch", "bias": "Lean Right", "paywall": "metered", "region": "US", "feeds": [{"url": "https://thedispatch.com/feed/", "topic": "Politics"}]},
+  {"domain": "thefp.com", "name": "The Free Press", "bias": "Lean Right", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.thefp.com/feed"}]},
+  {"domain": "city-journal.org", "name": "City Journal", "bias": "Lean Right", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.city-journal.org/feed", "topic": "Long reads"}]},
+  {"domain": "washingtonexaminer.com", "name": "Washington Examiner", "bias": "Right", "paywall": "none", "region": "US", "feeds": [{"url": "https://www.washingtonexaminer.com/feed/", "topic": "Politics"}]},
+  {"domain": "nationalreview.com", "name": "National Review", "bias": "Right", "paywall": "metered", "region": "US", "feeds": [{"url": "https://www.nationalreview.com/feed/"}]},
+  {"domain": "foxnews.com", "name": "Fox News", "bias": "Right", "paywall": "none", "region": "US", "feeds": [{"url": "https://moxie.foxnews.com/google-publisher/world.xml", "topic": "World", "region": "World"}, {"url": "https://moxie.foxnews.com/google-publisher/politics.xml", "topic": "Politics", "region": "US"}, {"url": "https://moxie.foxnews.com/google-publisher/science.xml", "topic": "Science"}, {"url": "https://moxie.foxnews.com/google-publisher/tech.xml", "topic": "AI & Tech"}]},
+  {"domain": "nypost.com", "name": "New York Post", "bias": "Lean Right", "paywall": "none", "region": "US", "feeds": [{"url": "https://nypost.com/feed/"}]},
+  {"domain": "thehindu.com", "name": "The Hindu", "bias": "Lean Left", "paywall": "metered", "region": "India", "feeds": [{"url": "https://www.thehindu.com/news/national/feeder/default.rss", "region": "India"}, {"url": "https://www.thehindu.com/news/international/feeder/default.rss", "region": "World", "topic": "World"}, {"url": "https://www.thehindu.com/sci-tech/feeder/default.rss", "region": "India", "topic": "Science"}, {"url": "https://www.thehindu.com/business/feeder/default.rss", "region": "India", "topic": "Business"}]},
+  {"domain": "indianexpress.com", "name": "The Indian Express", "bias": "Center", "paywall": "metered", "region": "India", "feeds": [{"url": "https://indianexpress.com/section/india/feed/", "region": "India"}, {"url": "https://indianexpress.com/section/explained/feed/", "region": "India", "topic": "Long reads"}, {"url": "https://indianexpress.com/section/technology/feed/", "region": "India", "topic": "AI & Tech"}]},
+  {"domain": "hindustantimes.com", "name": "Hindustan Times", "bias": "Center", "paywall": "none", "region": "India", "feeds": [{"url": "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", "region": "India"}, {"url": "https://www.hindustantimes.com/feeds/rss/business/rssfeed.xml", "region": "India", "topic": "Business"}]},
+  {"domain": "theprint.in", "name": "ThePrint", "bias": "Center", "paywall": "none", "region": "India", "feeds": [{"url": "https://theprint.in/feed/", "region": "India"}]},
+  {"domain": "livemint.com", "name": "Mint", "bias": "Center", "paywall": "metered", "region": "India", "feeds": [{"url": "https://www.livemint.com/rss/news", "region": "India", "topic": "Business"}]},
+  {"domain": "scroll.in", "name": "Scroll.in", "bias": "Left", "paywall": "none", "region": "India", "feeds": [{"url": "https://feeds.feedburner.com/ScrollinArticles.rss", "region": "India"}]},
+  {"domain": "thewire.in", "name": "The Wire", "bias": "Left", "paywall": "none", "region": "India", "feeds": [{"url": "https://thewire.in/rss", "region": "India"}]},
+  {"domain": "newslaundry.com", "name": "Newslaundry", "bias": "Lean Left", "paywall": "metered", "region": "India", "feeds": [{"url": "https://www.newslaundry.com/stories.rss", "region": "India"}]},
+  {"domain": "ndtv.com", "name": "NDTV", "bias": "Center", "paywall": "none", "region": "India", "feeds": [{"url": "https://feeds.feedburner.com/ndtvnews-india-news", "region": "India"}]},
+  {"domain": "timesofindia.indiatimes.com", "name": "The Times of India", "bias": "Lean Right", "paywall": "none", "region": "India", "feeds": [{"url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "region": "India"}]},
+  {"domain": "firstpost.com", "name": "Firstpost", "bias": "Lean Right", "paywall": "none", "region": "India", "feeds": [{"url": "https://www.firstpost.com/commonfeeds/v1/mfp/rss/india.xml", "region": "India"}]},
+  {"domain": "swarajyamag.com", "name": "Swarajya", "bias": "Right", "paywall": "metered", "region": "India", "feeds": [{"url": "https://swarajyamag.com/feed", "region": "India"}]}
 ]

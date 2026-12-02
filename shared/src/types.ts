@@ -21,18 +21,30 @@ export const TOPICS = [
 export type Topic = (typeof TOPICS)[number];
 
 export type Paywall = 'none' | 'metered' | 'hard';
+
+/** Where a story is about. Outlets have a home region; feeds and keywords refine it per story. */
+export const REGIONS = ['US', 'India', 'World'] as const;
+export type Region = (typeof REGIONS)[number];
+/** How many picks a day from each region. */
+export type RegionMix = Record<Region, number>;
 export type Theme = 'system' | 'light' | 'dark';
 export type TextSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ChallengeCount = 0 | 1 | 2;
-export type PicksPerDay = 3 | 5 | 7;
+/** Total picks a day; equals the sum of the region mix when one is set. */
+export type PicksPerDay = number;
 
 /** users/{uid} */
 export interface Prefs {
+  /** Leaning on US politics; also used for World stories. */
   leaning: Leaning;
+  /** Leaning on Indian politics (Indian outlets are rated on India's own spectrum). */
+  leaningIndia: Leaning;
   topics: Topic[];
   /** Local time in America/Los_Angeles, "HH:mm". */
   deliverAt: string;
   picksPerDay: PicksPerDay;
+  /** Daily picks per region. */
+  regions?: RegionMix;
   challenge: ChallengeCount;
   theme: Theme;
   textSize: TextSize;
@@ -45,9 +57,11 @@ export interface UserDoc extends Partial<Prefs> {
 
 export const DEFAULT_PREFS: Prefs = {
   leaning: 'Center',
+  leaningIndia: 'Center',
   topics: ['World', 'AI & Tech', 'Science'],
   deliverAt: '06:30',
   picksPerDay: 5,
+  regions: { US: 2, India: 2, World: 1 },
   challenge: 2,
   theme: 'system',
   textSize: 'md',
@@ -57,14 +71,19 @@ export const DEFAULT_PREFS: Prefs = {
 export interface Feed {
   url: string;
   topic?: Topic;
+  /** Set for feeds that are clearly about one region (e.g. a World section). */
+  region?: Region;
 }
 
 /** outlets/{domain} and seed/outlets.json */
 export interface Outlet {
   domain: string;
   name: string;
+  /** Rated on the spectrum of the outlet's home region (US or India). */
   bias: Bias;
   paywall: Paywall;
+  /** Home region: where the outlet is based and what it mostly covers. */
+  region: Region;
   feeds: Feed[];
 }
 
@@ -80,6 +99,8 @@ export interface Article {
   /** null for pasted links from outlets that aren't in outlets.json. */
   bias: Bias | null;
   topic: Topic | null;
+  /** What the story is about (US, India or World). */
+  region?: Region;
   publishedAt: string; // ISO 8601
   byline?: string | null;
   minutes: number | null;
@@ -100,6 +121,8 @@ export interface Candidate {
   outletDomain: string;
   /** Topic from a section feed, if any. */
   feedTopic: Topic | null;
+  /** Region from a section feed or a region-specific query, if any. */
+  feedRegion?: Region | null;
   publishedAt: string; // ISO 8601
   /** Word count of the feed's own text, when it ships full content. */
   words: number | null;

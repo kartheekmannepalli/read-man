@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import type { Candidate, Outlet, Prefs } from '@shared';
+import { REGIONS, totalPicks, type Candidate, type Outlet, type Prefs } from '@shared';
 import { isOpposite, prepare, selectEdition, type RankResult, type Scored } from './rank';
 import { ensureEmbeddings, profileVector, type Interest } from './embed';
 import { loadCachedScores, monthSpend, recordSpend, saveScores, scoreWithHaiku, type LlmItem, type LlmScore } from './llm';
@@ -34,7 +34,23 @@ export function blend(sim: number, q: number | undefined): number {
 /** Main shortlist (top N by similarity) and a separate opposite-lean shortlist for the challenge pass. */
 export function shortlist(scored: Scored[], sims: Map<string, number>, prefs: Prefs) {
   const bySim = [...scored].sort((a, b) => (sims.get(b.candidate.id) ?? -1) - (sims.get(a.candidate.id) ?? -1));
-  const main = bySim.slice(0, MAIN_SHORTLIST);
+  let main: Scored[];
+  if (prefs.regions) {
+    // Each region with a quota gets its own slice, so a small region (e.g. India) isn't crowded out.
+    const total = Math.max(1, totalPicks(prefs.regions));
+    main = [];
+    for (const region of REGIONS) {
+      const want = prefs.regions[region] ?? 0;
+      if (!want) continue;
+      const k = Math.max(6, Math.round((MAIN_SHORTLIST * want) / total));
+      main.push(...bySim.filter((s) => s.region === region).slice(0, k));
+    }
+    // Top up with the best of the rest so a thin region doesn't shrink the shortlist.
+    const inMainSet = new Set(main.map((s) => s.candidate.id));
+    main.push(...bySim.filter((s) => !inMainSet.has(s.candidate.id)).slice(0, Math.max(0, MAIN_SHORTLIST - main.length)));
+  } else {
+    main = bySim.slice(0, MAIN_SHORTLIST);
+  }
   const inMain = new Set(main.map((s) => s.candidate.id));
   const challenge =
     prefs.challenge > 0 ? bySim.filter((s) => !inMain.has(s.candidate.id) && isOpposite(s, prefs)).slice(0, CHALLENGE_SHORTLIST) : [];
@@ -89,6 +105,7 @@ export async function runFunnel(
         dek: s.candidate.dek,
         outlet: s.outlet.name,
         bias: s.outlet.bias,
+        region: s.region,
         challenge: challengeIds.has(s.candidate.id),
       }));
       const r = await scoreWithHaiku(deps.apiKey!, items, prefs);

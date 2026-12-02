@@ -485,3 +485,19 @@ a { color: inherit; }
 .read-btn[aria-pressed='true'] { color: var(--accent); font-weight: 600; }
 .read-btn[aria-pressed='true'] svg { fill: none; }
 .card.is-read .card-title { color: var(--muted); }
+
+/* ---------- region steppers ---------- */
+.field-sub { margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.stepper-list { display: flex; flex-direction: column; gap: 8px; }
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.stepper-label { font-weight: 500; }
+.stepper-ctrl { display: flex; align-items: center; gap: 2px; }
+.stepper-value { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DEFAULT_PREFS, type Prefs } from '@shared';
 import { savePrefs } from '../data';
-import { DeliveryFields, LeaningField, TopicsField } from '../components/PrefsFields';
+import { DeliveryFields, LeaningField, RegionsField, TopicsField } from '../components/PrefsFields';
 
 const STEPS = ['Leaning', 'Topics', 'Your edition'] as const;
 
@@ -44,7 +44,12 @@ export function Onboarding({ uid, initial }: { uid: string; initial: Prefs }) {
       </header>
 
       {step === 0 && <LeaningField prefs={prefs} set={set} />}
-      {step === 1 && <TopicsField prefs={prefs} set={set} />}
+      {step === 1 && (
+        <>
+          <RegionsField prefs={prefs} set={set} />
+          <TopicsField prefs={prefs} set={set} />
+        </>
+      )}
       {step === 2 && <DeliveryFields prefs={prefs} set={set} />}
 
       {err && <p className="error">{err}</p>}
