@@ -17,6 +17,7 @@ const outlets = new Map<string, Outlet>(
     ] as const
   ).map(([domain, bias]) => [domain, { domain, name: domain, bias, paywall: 'none', region: 'US', feeds: [] } as Outlet]),
 );
+outlets.set('metered.com', { domain: 'metered.com', name: 'MT', bias: 'Center', paywall: 'metered', region: 'US', feeds: [] });
 outlets.set('paywall.com', { domain: 'paywall.com', name: 'PW', bias: 'Center', paywall: 'hard', region: 'US', feeds: [] });
 
 const WORDS = 'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu'.split(' ');
@@ -177,5 +178,20 @@ describe('same story from two outlets', () => {
     );
     const titles = [...r.picks, ...r.challenge].map((p) => p.article.title);
     expect(titles.filter((t) => t.includes('Pressley'))).toHaveLength(1);
+  });
+});
+
+describe('metered outlets', () => {
+  it('rank below an equally fresh, equally relevant free article', () => {
+    const r = rank(
+      [
+        cand({ outletDomain: 'metered.com', feedTopic: 'Science', publishedAt: hoursAgo(1) }),
+        cand({ outletDomain: 'center.com', feedTopic: 'Science', publishedAt: hoursAgo(3) }),
+      ],
+      outlets,
+      { ...prefs, picksPerDay: 1 },
+      now,
+    );
+    expect(r.picks[0].article.outletDomain).toBe('center.com');
   });
 });

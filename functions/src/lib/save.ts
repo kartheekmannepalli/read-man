@@ -15,10 +15,20 @@ const IMAGE_TIMEOUT_MS = 8_000;
 const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+/** Title/dek/outlet for a "Read on site" card when the text itself isn't stored. */
+export interface CardMeta {
+  title?: string;
+  dek?: string;
+  outlet?: string;
+}
+
 export type SaveOutcome =
   | { status: 'ready'; title: string }
-  | { status: 'paywalled'; error: string }
+  | { status: 'external' | 'blocked' | 'paywalled'; error: string; meta?: CardMeta }
   | { status: 'failed'; error: string };
+
+/** Honest identity, tried when a site rejects the browser-like request. */
+export const HONEST_UA = 'Mozilla/5.0 (compatible; ReadMan/0.1; personal reading list; one page per save)';
 
 async function readCapped(res: Response, cap: number): Promise<Buffer> {
   const len = Number(res.headers.get('content-length') || 0);
@@ -94,26 +104,38 @@ export async function processSave(
   const outletDomain = matchOutletDomain(domainOf(url.toString()), new Set(outlets.keys()));
   const outlet = outletDomain ? outlets.get(outletDomain) : undefined;
   if (outlet?.paywall === 'hard') {
-    return { outcome: { status: 'paywalled', error: `${outlet.name} is behind a paywall.` } };
+    return { outcome: { status: 'paywalled', error: `${outlet.name} is behind a paywall.`, meta: { outlet: outlet.name } } };
   }
   if (!(await robotsAllows(url))) {
     return { outcome: { status: 'failed', error: 'This site asks automated readers not to fetch this page.' } };
   }
 
+  const fallbackMeta: CardMeta = { outlet: outlet?.name || url.hostname.replace(/^www\./, '') };
   let html: string;
   let finalUrl = url.toString();
   try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': BROWSER_UA,
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-    });
-    if (res.status === 401 || res.status === 402 || res.status === 403) {
-      return { outcome: { status: 'paywalled', error: 'The site wouldn’t show this page without a login.' } };
+    const get = (ua: string) =>
+      fetch(url, {
+        headers: {
+          'User-Agent': ua,
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      });
+    let res = await get(BROWSER_UA);
+    // Bot walls often reject a browser UA coming from a data centre but let an honest reader through.
+    if (res.status === 403 || res.status === 429) res = await get(HONEST_UA);
+    if (res.status === 401 || res.status === 402) {
+      return {
+        outcome: { status: 'external', error: 'Needs a login or subscription. Opens on the site.', meta: fallbackMeta },
+      };
+    }
+    if (res.status === 403 || res.status === 429) {
+      return {
+        outcome: { status: 'blocked', error: 'This site blocks automated readers. Open the original to read it.', meta: fallbackMeta },
+      };
     }
     if (!res.ok) return { outcome: { status: 'failed', error: `The site answered with an error (${res.status}).` } };
     const type = res.headers.get('content-type') || '';
@@ -127,8 +149,20 @@ export async function processSave(
 
   const ex = extract(html, finalUrl);
   if (!ex) return { outcome: { status: 'failed', error: 'Couldn’t find an article on that page.' } };
-  if (ex.markedPaywalled || ex.textLength < MIN_TEXT_CHARS) {
-    return { outcome: { status: 'paywalled', error: 'Only a preview is available without a subscription.' } };
+  const meta: CardMeta = { title: ex.title || undefined, dek: ex.excerpt || undefined, outlet: outlet?.name || ex.siteName || fallbackMeta.outlet };
+  // Never store text the site gates behind its meter or subscription: link out instead,
+  // where the reader's own free articles or subscription apply.
+  if (ex.markedPaywalled) {
+    const error =
+      outlet?.paywall === 'metered'
+        ? `${outlet.name} limits free articles. Opens on the site, where your own free reads or subscription apply.`
+        : 'This page is for subscribers. Opens on the site.';
+    return { outcome: { status: 'external', error, meta } };
+  }
+  // A short extract from a free site usually means a preview or a page we couldn't read well.
+  // Metered outlets skip this check: their unmarked short pieces are just short.
+  if (ex.textLength < MIN_TEXT_CHARS && outlet?.paywall !== 'metered') {
+    return { outcome: { status: 'external', error: 'Only a preview could be read here. Opens on the site.', meta } };
   }
 
   const { stored, paths } = await storeImages(bucket, articleId, ex.images);
@@ -193,6 +227,13 @@ export async function recordSave(
     });
   } else {
     update.error = outcome.error;
+    // Fill in what a "Read on site" card shows, without overwriting what a pick already set.
+    if ('meta' in outcome && outcome.meta) {
+      const cur = (await db.doc(`users/${uid}/saved/${articleId}`).get()).data() as SavedItem | undefined;
+      if (outcome.meta.title && !cur?.title) update.title = outcome.meta.title;
+      if (outcome.meta.outlet && !cur?.outlet) update.outlet = outcome.meta.outlet;
+      if (outcome.meta.dek && !cur?.excerpt) update.excerpt = outcome.meta.dek;
+    }
   }
   batch.set(db.doc(`users/${uid}/saved/${articleId}`), update, { merge: true });
   await batch.commit();

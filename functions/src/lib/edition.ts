@@ -1,6 +1,6 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { REGIONS, totalPicks, type Candidate, type Outlet, type Prefs } from '@shared';
-import { isOpposite, prepare, selectEdition, type RankResult, type Scored } from './rank';
+import { isOpposite, meteredPenalty, prepare, selectEdition, type RankResult, type Scored } from './rank';
 import { ensureEmbeddings, profileVector, type Interest } from './embed';
 import { loadCachedScores, monthSpend, recordSpend, saveScores, scoreWithHaiku, type LlmItem, type LlmScore } from './llm';
 import { dot } from './vectors';
@@ -144,7 +144,7 @@ export async function runFunnel(
   const final: Scored[] = short
     .map((s) => {
       const sc = scores.get(s.candidate.id);
-      return { ...s, score: blend(sims.get(s.candidate.id) ?? 0, sc?.q), why: sc?.why || undefined };
+      return { ...s, score: blend(sims.get(s.candidate.id) ?? 0, sc?.q) - meteredPenalty(s.outlet) / 2, why: sc?.why || undefined };
     })
     .sort((a, b) => b.score - a.score);
   return { result: { ...selectEdition(final, prefs, { preferMatch: false }), considered: scored.length }, log };

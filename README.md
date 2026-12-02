@@ -88,9 +88,15 @@ not imported from a ratings service. See [seed/README.md](seed/README.md).
   `pending`: checks robots.txt, fetches the page (browser UA, 10s timeout),
   runs Readability and DOMPurify, stores `articles/{id}/content.html` and up to
   15 images in Cloud Storage, then marks the item `ready`.
-- **Paywalls are labelled, never bypassed.** Hard-paywall outlets aren't
-  fetched; pages with JSON-LD `isAccessibleForFree: false`, a 401/402/403, or
-  under ~800 characters of text are marked `paywalled`.
+- **Paywalls and meters are respected, never bypassed.** Gated text is never stored:
+  - Hard-paywall outlets aren't fetched (`paywalled`).
+  - JSON-LD `isAccessibleForFree: false`, or a 401/402, becomes `external`: a
+    "Read on site" row (title, dek, outlet) that opens the original, where your own
+    meter or subscription applies, and can still be marked finished.
+  - Under ~800 characters of text from a non-metered outlet is also `external`.
+  - A 403/429 is retried once with an honest `ReadMan` user agent; if the site
+    still refuses, the item is `blocked` ("open the original") rather than paywalled.
+- Metered outlets rank lower in the edition so free-to-read articles fill most picks.
 - Failed saves show the reason and a **Retry** button, which just sets the
   status back to `pending`.
 
