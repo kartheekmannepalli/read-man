@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import type { Prefs, Theme } from '@shared';
 import { savePrefs } from '../data';
 import { signOut } from '../firebase';
+import { SaveFromAnywhere } from '../components/SaveFromAnywhere';
 import { DeliveryFields, LeaningField, TopicsField } from '../components/PrefsFields';
 
 export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
@@ -32,6 +33,8 @@ export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
       <TopicsField prefs={prefs} set={set} />
       <DeliveryFields prefs={prefs} set={set} />
       <LeaningField prefs={prefs} set={set} />
+
+      <SaveFromAnywhere />
 
       <section className="field">
         <h2 className="field-label">Account</h2>

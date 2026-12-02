@@ -2,11 +2,16 @@ import type { Request } from 'firebase-functions/v2/https';
 import type { Response } from 'express';
 import { getAuth } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { requestSave } from './lib/save';
 
 export interface ApiDeps {
   db: Firestore;
   ownerUid: () => string;
+}
+
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
 
 class HttpError extends Error {
@@ -24,6 +29,15 @@ async function authenticate(req: Request, deps: ApiDeps): Promise<string> {
   const m = /^Bearer\s+(.+)$/i.exec(header);
   if (!m) throw new HttpError(401, 'Sign in required.');
   const token = m[1].trim();
+  // iOS Shortcut / scripts: a long-lived personal token, stored only as a hash.
+  if (token.startsWith('mr_')) {
+    const owner = deps.ownerUid();
+    const doc = await deps.db.doc(`users/${owner}/private/shortcut`).get();
+    const want = doc.get('hash') as string | undefined;
+    const got = hashToken(token);
+    if (want && want.length === got.length && timingSafeEqual(Buffer.from(want), Buffer.from(got))) return owner;
+    throw new HttpError(401, 'That token isn’t valid. Make a new one in Preferences.');
+  }
   let uid: string;
   try {
     uid = (await getAuth().verifyIdToken(token)).uid;

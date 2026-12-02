@@ -10,6 +10,8 @@ import { Today } from './screens/Today';
 import { ReadingList } from './screens/ReadingList';
 import { Preferences } from './screens/Preferences';
 import { Reader } from './screens/Reader';
+import { SavedProvider } from './saved-context';
+import { Share } from './screens/Share';
 
 const PATHS: Record<Tab, string> = { today: '/', list: '/list', prefs: '/preferences' };
 const tabFromPath = (p: string): Tab =>
@@ -42,6 +44,8 @@ export function App() {
 function SignedIn({ user }: { user: User }) {
   const userDoc = useUserDoc(user.uid);
   const [tab, setTab] = useState<Tab>(() => tabFromPath(location.pathname));
+  // Bumped after leaving /share so the component re-renders off the new path.
+  const [, setShareDone] = useState(0);
   const [reading, setReading] = useState<string | null>(() => readerFromPath(location.pathname));
   useApplyTheme(userDoc.status === 'ready' ? userDoc.data.prefs.theme : undefined);
 
@@ -84,16 +88,31 @@ function SignedIn({ user }: { user: User }) {
     );
   }
   const { prefs, onboarded } = userDoc.data;
+  if (location.pathname === '/share')
+    return (
+      <Share
+        onDone={() => {
+          history.replaceState(null, '', PATHS.list);
+          setTab('list');
+          setReading(null);
+          setShareDone((n) => n + 1);
+        }}
+      />
+    );
   if (!onboarded) return <Onboarding uid={user.uid} initial={prefs} />;
 
-  if (reading) return <Reader articleId={reading} onBack={closeReader} />;
-
   return (
-    <>
-      {tab === 'today' && <Today uid={user.uid} />}
-      {tab === 'list' && <ReadingList uid={user.uid} onOpen={openReader} />}
-      {tab === 'prefs' && <Preferences user={user} prefs={prefs} />}
-      <BottomNav tab={tab} onChange={go} />
-    </>
+    <SavedProvider uid={user.uid}>
+      {reading ? (
+        <Reader uid={user.uid} articleId={reading} prefs={prefs} onBack={closeReader} />
+      ) : (
+        <>
+          {tab === 'today' && <Today uid={user.uid} onOpen={openReader} />}
+          {tab === 'list' && <ReadingList uid={user.uid} onOpen={openReader} />}
+          {tab === 'prefs' && <Preferences user={user} prefs={prefs} />}
+          <BottomNav tab={tab} onChange={go} />
+        </>
+      )}
+    </SavedProvider>
   );
 }

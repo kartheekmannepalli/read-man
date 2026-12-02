@@ -94,6 +94,26 @@ not imported from a ratings service. See [seed/README.md](seed/README.md).
 - Failed saves show the reason and a **Retry** button, which just sets the
   status back to `pending`.
 
+## Offline, reader and sharing (week 3)
+
+- **Offline.** The service worker precaches the app shell (and caches the
+  Google Fonts). Firestore's persistent cache keeps prefs, editions and the
+  saved list. Every `ready` saved article's body and images are copied into
+  IndexedDB (`web/src/offline.ts`), so the reader works with no connection.
+  Reading-list rows show **Offline** once cached.
+- **Reader.** Serif body, A−/A+ text size and a light/dark toggle (both saved
+  in prefs), **Mark as finished** (sets `saved.readAt`), link to the original.
+  Today cards open the reader once a pick has been saved.
+- **Android share target.** Installed PWA appears in the share sheet; it opens
+  `/share?url=…`, which saves the link.
+- **iPhone Shortcut.** Preferences > *Save from other apps* makes a personal
+  token (only its SHA-256 is stored, at `users/{uid}/private/shortcut`) and
+  shows the Shortcut steps: *Get Contents of URL*, POST to
+  `https://read-man.web.app/api/save`, header `Authorization: Bearer <token>`,
+  JSON body `{"url": Shortcut Input}`.
+- **Mac bookmarklet.** Drag *+ Morning Read* from Preferences to the bookmarks
+  bar; it opens a small `/share` window that saves the page and closes.
+
 ## Develop locally
 
 ```sh

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useSaved, type SavedEntry } from '../hooks';
+import type { SavedEntry } from '../hooks';
+import { useSavedState } from '../saved-context';
 import { retrySave, saveLink, unsaveArticle } from '../data';
 
 const STATUS_LABEL: Record<SavedEntry['status'], string> = {
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export function ReadingList({ uid, onOpen }: Props) {
-  const saved = useSaved(uid);
+  const { saved, offline } = useSavedState();
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export function ReadingList({ uid, onOpen }: Props) {
         </div>
       )}
       {unread.map((s) => (
-        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} />
+        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
       ))}
 
       {finished.length > 0 && (
@@ -92,13 +93,13 @@ export function ReadingList({ uid, onOpen }: Props) {
         </div>
       )}
       {finished.map((s) => (
-        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} />
+        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} offline={offline.has(s.id)} />
       ))}
     </main>
   );
 }
 
-function Row({ s, uid, onOpen }: { s: SavedEntry; uid: string; onOpen: (id: string) => void }) {
+function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: (id: string) => void; offline: boolean }) {
   const title = s.title || hostOf(s.url);
   const ready = s.status === 'ready';
   const meta = [s.outlet || hostOf(s.url), s.minutes ? `${s.minutes} min` : null].filter(Boolean).join(' · ');
@@ -116,6 +117,7 @@ function Row({ s, uid, onOpen }: { s: SavedEntry; uid: string; onOpen: (id: stri
         )}
         <div className="list-meta">
           <span>{meta}</span>
+          {ready && offline && <span className="offline-dot" title="Available offline">Offline</span>}
           {!ready && <span className={`chip ${s.status === 'pending' ? 'center' : 'note'}`}>{STATUS_LABEL[s.status]}</span>}
         </div>
         {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}

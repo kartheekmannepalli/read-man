@@ -8,10 +8,12 @@ interface Props {
   why?: string;
   challenge?: boolean;
   saved: boolean;
+  /** Set when a stored copy exists: the card opens the reader instead of the original site. */
+  onOpen?: () => void;
   onToggleSave: (a: Article, save: boolean) => Promise<void>;
 }
 
-export function ArticleCard({ article: a, why, challenge, saved, onToggleSave }: Props) {
+export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggleSave }: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -35,7 +37,17 @@ export function ArticleCard({ article: a, why, challenge, saved, onToggleSave }:
         <span>{a.outlet}</span>
         <BiasChip bias={a.bias} />
       </div>
-      <a className="card-link" href={a.url} target="_blank" rel="noopener noreferrer">
+      <a
+        className="card-link"
+        href={onOpen ? `/read/${a.id}` : a.url}
+        target={onOpen ? undefined : '_blank'}
+        rel="noopener noreferrer"
+        onClick={(e) => {
+          if (!onOpen) return;
+          e.preventDefault();
+          onOpen();
+        }}
+      >
         <h3 className="card-title">{a.title}</h3>
         {a.dek && <p className="card-dek">{a.dek}</p>}
       </a>
