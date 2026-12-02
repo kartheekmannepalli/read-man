@@ -6,9 +6,15 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { requestSave } from './lib/save';
 import { checkFrameable } from './lib/frame';
 
+/** The bits of a Cloud Storage bucket the content endpoints use. */
+export interface ContentBucket {
+  file(path: string): { download(): Promise<[Buffer]>; getMetadata(): Promise<[{ contentType?: string }, ...unknown[]]> };
+}
+
 export interface ApiDeps {
   db: Firestore;
   ownerUid: () => string;
+  bucket?: () => ContentBucket;
 }
 
 /** Where the app is served; a page may allow framing only from these. */
@@ -84,6 +90,34 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps) {
         throw new HttpError(400, (e as Error).message || 'Invalid URL.');
       }
       res.status(202).json(result);
+      return;
+    }
+    // GET /api/content/{id}: a saved article's metadata and clean HTML, for offline caching.
+    // GET /api/content/{id}/img/{n}: one stored image. Served from our own origin so the
+    // app needs no Cloud Storage CORS setup, in the browser, the installed app or the APK.
+    const cm = /^\/content\/([0-9a-f]{40})(?:\/img\/(\d+))?$/.exec(path);
+    if (cm && req.method === 'GET') {
+      const uid = await authenticate(req, deps);
+      const [, id, img] = cm;
+      const saved = await deps.db.doc(`users/${uid}/saved/${id}`).get();
+      if (!saved.exists) throw new HttpError(404, 'Not in your reading list.');
+      const art = (await deps.db.doc(`articles/${id}`).get()).data() as
+        | { storagePath?: string; imagePaths?: string[] }
+        | undefined;
+      if (!art?.storagePath || !deps.bucket) throw new HttpError(404, 'This article hasn’t been saved yet.');
+      const bucket = deps.bucket();
+      res.set('Cache-Control', 'private, max-age=31536000, immutable');
+      if (img !== undefined) {
+        const p = (art.imagePaths ?? []).find((x) => new RegExp(`/img-${img}\\.`).test(x));
+        if (!p) throw new HttpError(404, 'No such image.');
+        const f = bucket.file(p);
+        const [[buf], [meta]] = await Promise.all([f.download(), f.getMetadata()]);
+        res.set('Content-Type', meta.contentType || 'application/octet-stream');
+        res.status(200).send(buf);
+        return;
+      }
+      const [buf] = await bucket.file(art.storagePath).download();
+      res.status(200).json({ article: { ...art, id }, html: buf.toString('utf8') });
       return;
     }
     // GET /api/frameable?url=…: can the in-app viewer show this page, or must it open outside?

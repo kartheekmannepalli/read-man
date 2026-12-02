@@ -208,7 +208,7 @@ export const buildEditionNow = onCall({ timeoutSeconds: 540, memory: '2GiB', sec
 
 /** POST /api/save {url}: paste-link, share target, iOS Shortcut, bookmarklet. Served via a Hosting rewrite. */
 export const api = onRequest({ timeoutSeconds: 30, memory: '256MiB' }, (req, res) =>
-  handleApi(req, res, { db, ownerUid: () => OWNER_UID.value() }),
+  handleApi(req, res, { db, ownerUid: () => OWNER_UID.value(), bucket: () => getStorage().bucket() }),
 );
 
 /**

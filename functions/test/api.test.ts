@@ -78,3 +78,67 @@ describe('GET /api/frameable', () => {
     expect((await call({ method: 'GET', path: '/api/frameable' })).code).toBe(401);
   });
 });
+
+describe('GET /api/content', () => {
+  const id = 'a'.repeat(40);
+  const docs: Record<string, unknown> = {
+    [`users/owner/saved/${id}`]: { status: 'ready' },
+    [`articles/${id}`]: { title: 'T', storagePath: `articles/${id}/content.html`, imagePaths: [`articles/${id}/img-2.jpg`] },
+  };
+  const files: Record<string, Buffer> = {
+    [`articles/${id}/content.html`]: Buffer.from('<p>Hi</p>'),
+    [`articles/${id}/img-2.jpg`]: Buffer.from([1, 2, 3]),
+  };
+  const cdeps = {
+    db: {
+      doc: (p: string) => ({ get: async () => ({ exists: p in docs, data: () => docs[p], get: () => undefined }) }),
+    } as never,
+    ownerUid: () => 'owner',
+    bucket: () => ({
+      file: (p: string) => ({ download: async () => [files[p]] as [Buffer], getMetadata: async () => [{ contentType: 'image/jpeg' }] as [{ contentType: string }] }),
+    }),
+  };
+  function get(path: string, auth = 'Bearer owner-id-token') {
+    const req = { method: 'GET', path, body: {}, query: {}, get: (h: string) => (h.toLowerCase() === 'authorization' ? auth : undefined) };
+    const res = {
+      code: 0,
+      payload: undefined as unknown,
+      headers: {} as Record<string, string>,
+      set(k: string, v: string) {
+        this.headers[k] = v;
+        return this;
+      },
+      status(c: number) {
+        this.code = c;
+        return this;
+      },
+      json(p: unknown) {
+        this.payload = p;
+        return this;
+      },
+      send(p: unknown) {
+        this.payload = p;
+        return this;
+      },
+      end() {
+        return this;
+      },
+    };
+    return handleApi(req as never, res as never, cdeps).then(() => res);
+  }
+  it('returns the stored html for a saved article', async () => {
+    const r = await get(`/api/content/${id}`);
+    expect(r.code).toBe(200);
+    expect(r.payload).toMatchObject({ html: '<p>Hi</p>', article: { id, title: 'T' } });
+  });
+  it('serves an image by index with its type', async () => {
+    const r = await get(`/api/content/${id}/img/2`);
+    expect(r.code).toBe(200);
+    expect(r.headers['Content-Type']).toBe('image/jpeg');
+    expect((await get(`/api/content/${id}/img/5`)).code).toBe(404);
+  });
+  it('refuses articles not in the list, and strangers', async () => {
+    expect((await get(`/api/content/${'b'.repeat(40)}`)).code).toBe(404);
+    expect((await get(`/api/content/${id}`, 'Bearer other-id-token')).code).toBe(403);
+  });
+});

@@ -1,5 +1,3 @@
-import { doc, getDoc } from 'firebase/firestore';
-import { getBlob, getBytes, ref } from 'firebase/storage';
 import type { Article } from '@shared';
 import { firebase } from './firebase';
 
@@ -11,19 +9,33 @@ export interface ArticleContent {
   images: (Blob | null)[];
 }
 
-/** Download a saved article's body and images from Cloud Storage. */
+async function authed(path: string): Promise<Response> {
+  const { auth } = await firebase();
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in first.');
+  const res = await fetch(path, { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Couldn’t download (${res.status}).`);
+  }
+  return res;
+}
+
+/**
+ * Download a saved article's body and images through /api/content (same origin, so it
+ * works in the browser, the installed app and the Android APK with no Storage CORS setup).
+ */
 export async function downloadContent(articleId: string): Promise<ArticleContent> {
-  const { db, storage } = await firebase();
-  const snap = await getDoc(doc(db, 'articles', articleId));
-  if (!snap.exists()) throw new Error('Article not found.');
-  const article = { ...(snap.data() as Article), id: articleId };
-  if (!article.storagePath) throw new Error('This article hasn’t been saved yet.');
-  const bytes = await getBytes(ref(storage, article.storagePath));
-  const html = new TextDecoder().decode(bytes);
+  const { article, html } = (await (await authed(`/api/content/${articleId}`)).json()) as { article: Article; html: string };
   const images = await Promise.all(
-    (article.imagePaths ?? []).map((p) => getBlob(ref(storage, p)).catch(() => null)),
+    (article.imagePaths ?? []).map((p) =>
+      authed(`/api/content/${articleId}/img/${imageIndex(p)}`)
+        .then((r) => r.blob())
+        .catch(() => null),
+    ),
   );
-  return { article, html, images };
+  return { article: { ...article, id: articleId }, html, images };
 }
 
 /** Index of an image path, e.g. articles/x/img-3.jpg -> 3. Paths are sparse when some downloads failed. */
