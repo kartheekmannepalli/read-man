@@ -40,6 +40,9 @@ const PROJECT_CONFIG: FirebaseOptions = {
   appId: '1:622815477553:web:9ad2ecb48ef4f115fe3a10',
 };
 
+/** Set true after adding the web.app redirect URI (see loadConfig). */
+const SAME_ORIGIN_AUTH = false;
+
 function loadConfig(): FirebaseOptions {
   const env = import.meta.env;
   const cfg: FirebaseOptions = {
@@ -50,9 +53,12 @@ function loadConfig(): FirebaseOptions {
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || PROJECT_CONFIG.messagingSenderId,
     appId: env.VITE_FIREBASE_APP_ID || PROJECT_CONFIG.appId,
   };
-  // On Firebase Hosting, serve the auth handler from our own origin so sign-in works in
-  // iOS standalone mode (Safari blocks the cross-site storage the firebaseapp.com handler needs).
-  if (/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) cfg.authDomain = location.host;
+  // Serving the auth handler from our own origin makes sign-in from the iPhone home-screen app
+  // more reliable (Safari blocks the cross-site storage the firebaseapp.com handler needs). It only
+  // works once https://read-man.web.app/__/auth/handler is an authorized redirect URI on the OAuth
+  // client (Google Cloud console > APIs & Services > Credentials); otherwise Google answers
+  // "redirect_uri_mismatch". Only read-man.firebaseapp.com is authorized by default.
+  if (SAME_ORIGIN_AUTH && location.hostname === 'read-man.web.app') cfg.authDomain = location.host;
   return cfg;
 }
 
