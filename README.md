@@ -1,0 +1,92 @@
+# Morning Read
+
+A personal morning news app: a short, balanced edition every morning, a reading
+list, and a reader. Installable PWA on Firebase. The full product brief is in
+[CLAUDE.md](CLAUDE.md).
+
+```
+web/        React + Vite + TypeScript PWA
+functions/  Cloud Functions v2 (Node 22): scheduled collection, Cloud Tasks, callable API
+shared/     Types and pure helpers used by both (imported via the @shared alias)
+seed/       outlets.json: outlet bias ratings, paywall type and feeds
+scripts/    configure.mjs: lock the app to your account
+```
+
+## First-time setup (on your machine)
+
+Prereqs: Node 22, `npm i -g firebase-tools`, `firebase login`.
+The Firebase project is `read-man` (already in `.firebaserc`).
+
+```sh
+npm run install:all          # installs functions/ and web/
+npm --prefix web run build
+firebase deploy --only hosting
+```
+
+Then lock the app to your account and deploy the rest:
+
+1. Open https://read-man.web.app and sign in with Google. You'll see
+   **"This app is private"** with your user ID. Copy it.
+2. Run:
+   ```sh
+   npm run configure -- --owner <your-user-id>
+   npm run deploy               # rules, functions, hosting
+   ```
+3. Reload the app. You'll go through onboarding, then tap
+   **Build today's edition** to get your first edition right away.
+
+`configure` writes your UID into `firestore.rules`, `storage.rules` and
+`functions/.env`. Until it runs, the rules deny everyone.
+
+### One-time console settings
+
+- **Cloud Tasks permissions.** The scheduled job enqueues tasks. If the first
+  run logs `PERMISSION_DENIED` on enqueue, grant the default compute service
+  account (`<project-number>-compute@developer.gserviceaccount.com`) the
+  *Cloud Tasks Enqueuer* and *Service Account User* roles in IAM.
+- **Candidate TTL.** `firestore.indexes.json` declares a TTL on
+  `candidates/*/items.expireAt` (7 days). `firebase deploy --only firestore`
+  applies it; confirm under Firestore > Time-to-live.
+- **Authorized domains.** Firebase adds `read-man.web.app` and
+  `read-man.firebaseapp.com` automatically. Add any custom domain under
+  Authentication > Settings.
+
+## How the morning edition works (week 1)
+
+1. `morningCollect` runs at **05:30 Pacific**. It upserts `seed/outlets.json`
+   into `outlets/`, then enqueues one `collectFeed` Cloud Task per RSS feed,
+   one for Hacker News and one GDELT query per chosen topic.
+2. Each `collectFeed` task fetches and parses its source, keeps items from the
+   last 24 hours, normalises URLs (`articleId = sha1(canonical URL)`) and
+   writes them to `candidates/{date}/items`.
+3. 15 minutes later `buildEdition` ranks the candidates and writes
+   `users/{uid}/editions/{date}` plus the picked `articles/{id}`.
+4. The **Build today's edition** button calls `buildEditionNow`, which does all
+   of that inline (no tasks) for testing or a fresh start.
+
+Ranking (`functions/src/lib/rank.ts`), no LLM yet:
+
+- **Rules:** drop items older than 24h, unknown or hard-paywalled outlets, and
+  outrage/filler headlines (`BLOCKED_PATTERNS`); dedupe by canonical URL.
+- **Topic:** the section feed's topic, else keyword match on title + dek.
+- **Score:** `0.6 × topic match + 0.35 × recency (8h half-life)` plus small
+  bonuses for stories several outlets covered and for items with a dek.
+- **Caps:** max 2 per outlet, 2 per story cluster, and (with 3+ topics) 2 per
+  topic, relaxed if the edition would come up short.
+- **Outside your bubble:** the best items from outlets on the other side of
+  your leaning (Center readers get one from each side).
+
+Outlet bias ratings in `seed/outlets.json` are a hand-assigned starting point,
+not imported from a ratings service. See [seed/README.md](seed/README.md).
+
+## Develop locally
+
+```sh
+npm run emulators            # auth, firestore, functions, tasks, hosting (in one terminal)
+VITE_USE_EMULATORS=true npm run dev   # web on :5173 (in another)
+npm test                     # functions unit tests
+npm run typecheck
+```
+
+With emulators, set `OWNER_UID` in `functions/.env` to the emulator user's UID
+(the private screen shows it) and run `npm run configure -- --owner <uid>`.

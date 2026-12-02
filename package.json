@@ -1,0 +1,16 @@
+{
+  "name": "morning-read",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Personal morning news PWA. See CLAUDE.md for the brief and README.md for setup.",
+  "scripts": {
+    "install:all": "npm --prefix functions install && npm --prefix web install",
+    "configure": "node scripts/configure.mjs",
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix functions run build && npm --prefix web run build",
+    "test": "npm --prefix functions test",
+    "typecheck": "npm --prefix functions run typecheck && npm --prefix web run typecheck",
+    "emulators": "npm --prefix functions run build && firebase emulators:start",
+    "deploy": "firebase deploy --only firestore,storage,functions,hosting"
+  }
+}

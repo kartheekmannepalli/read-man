@@ -1,0 +1,8 @@
+{
+  "name": "@morning-read/shared",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Types and pure helpers shared by /web and /functions. Imported as source via the @shared path alias.",
+  "type": "module",
+  "main": "src/index.ts"
+}

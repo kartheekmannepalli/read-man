@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import type { Article } from '@shared';
+import { BiasChip } from './BiasChip';
+import { BookmarkIcon, SparkIcon } from './Icons';
+
+interface Props {
+  article: Article;
+  why?: string;
+  challenge?: boolean;
+  saved: boolean;
+  onToggleSave: (a: Article, save: boolean) => Promise<void>;
+}
+
+export function ArticleCard({ article: a, why, challenge, saved, onToggleSave }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function toggle() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await onToggleSave(a, !saved);
+    } catch (e) {
+      setErr((e as Error).message || 'Couldn’t save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className={`card${challenge ? ' challenge' : ''}`}>
+      <div className="card-meta">
+        {a.topic && <span className="topic">{a.topic}</span>}
+        {a.topic && <span className="dot" aria-hidden="true" />}
+        <span>{a.outlet}</span>
+        <BiasChip bias={a.bias} />
+      </div>
+      <a className="card-link" href={a.url} target="_blank" rel="noopener noreferrer">
+        <h3 className="card-title">{a.title}</h3>
+        {a.dek && <p className="card-dek">{a.dek}</p>}
+      </a>
+      {why && (
+        <div className="card-why">
+          <SparkIcon />
+          <span>{why}</span>
+        </div>
+      )}
+      <div className="card-foot">
+        <div className="flags">
+          {a.minutes ? <span>{a.minutes} min read</span> : <span>{timeAgo(a.publishedAt)}</span>}
+          {a.paywalled ? (
+            <span className="chip note">Paywalled</span>
+          ) : a.paywall === 'metered' ? (
+            <span className="chip note" title="This outlet limits free articles">Metered</span>
+          ) : null}
+        </div>
+        {a.paywalled ? (
+          <button className="save-btn" disabled title="Paywalled articles can’t be saved">
+            <BookmarkIcon /> Can’t save
+          </button>
+        ) : (
+          <button className="save-btn" aria-pressed={saved} onClick={toggle} disabled={busy}>
+            <BookmarkIcon /> {saved ? 'Saved' : 'Save'}
+          </button>
+        )}
+      </div>
+      {err && <p className="error">{err}</p>}
+    </article>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const h = (Date.now() - Date.parse(iso)) / 3_600_000;
+  if (!Number.isFinite(h)) return '';
+  if (h < 1) return 'Just now';
+  if (h < 24) return `${Math.round(h)}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
