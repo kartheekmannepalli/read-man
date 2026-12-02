@@ -12,7 +12,9 @@ import { editionDate, EDITION_TIME_ZONE, TOPICS, type Candidate, type Outlet, ty
 import { collectFeed as fetchFeed, collectGdelt, collectHackerNews } from './lib/collect';
 import { rank } from './lib/rank';
 import { processSave, recordSave } from './lib/save';
-import { handleApi } from './api';
+import { handleApi, hashToken } from './api';
+import { randomBytes } from 'node:crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { loadOutlets, loadPrefs, readCandidates, syncOutlets, writeCandidates, writeEdition } from './lib/store';
 
 // Same region as Firestore/Storage. Must match FUNCTIONS_REGION in web/src/firebase.ts.
@@ -191,3 +193,21 @@ export const processSavedArticle = onDocumentWritten(
     }
   },
 );
+
+// ------------------------------------------------------------- week 3: shortcut
+
+/**
+ * Make a new personal token for the iOS Shortcut (replaces any previous one).
+ * The raw token is returned once; only its SHA-256 is stored.
+ */
+export const createShortcutToken = onCall(async (req) => {
+  if (!req.auth || req.auth.uid !== OWNER_UID.value()) {
+    throw new HttpsError('permission-denied', 'This app is private.');
+  }
+  const token = `mr_${randomBytes(32).toString('base64url')}`;
+  await db.doc(`users/${req.auth.uid}/private/shortcut`).set({
+    hash: hashToken(token),
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  return { token };
+});

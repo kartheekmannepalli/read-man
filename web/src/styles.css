@@ -428,3 +428,34 @@ a { color: inherit; }
 .prose pre, .prose code { font-size: 0.8em; overflow-x: auto; }
 .prose table { display: block; overflow-x: auto; font-family: var(--font-ui); font-size: 14px; border-collapse: collapse; }
 .prose td, .prose th { border: 1px solid var(--border); padding: 4px 8px; }
+.offline-dot { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.offline-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.reader-tools { display: flex; gap: 2px; }
+.tool {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+  border-radius: 10px;
+}
+.tool:disabled { color: var(--border); }
+.reader-end {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.reader-end .btn-text { display: inline-flex; align-items: center; text-decoration: none; }
+.howto { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.howto summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 600; }
+.howto ol { padding-left: 20px; margin: 4px 0 0; }
+.howto li { margin-bottom: 6px; }
+.howto code, .field-hint code { font-size: 12.5px; word-break: break-all; }
+.bookmarklet-row { display: flex; align-items: center; gap: 12px; }
+.bookmarklet-row .btn { text-decoration: none; }

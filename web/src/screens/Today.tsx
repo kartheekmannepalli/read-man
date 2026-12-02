@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Article } from '@shared';
 import { buildEditionNow } from '../firebase';
 import { saveArticle, unsaveArticle } from '../data';
-import { useLatestEdition, useSaved } from '../hooks';
+import { useLatestEdition } from '../hooks';
+import { useSavedState } from '../saved-context';
 import { ArticleCard } from '../components/ArticleCard';
 
 const dateFmt = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -14,10 +15,12 @@ function greeting(d = new Date()): string {
   return 'Good evening';
 }
 
-export function Today({ uid }: { uid: string }) {
+export function Today({ uid, onOpen }: { uid: string; onOpen: (id: string) => void }) {
   const edition = useLatestEdition(uid);
-  const saved = useSaved(uid);
-  const savedIds = new Set(saved.status === 'ready' ? saved.data.map((s) => s.id) : []);
+  const { saved } = useSavedState();
+  const savedList = saved.status === 'ready' ? saved.data : [];
+  const savedIds = new Set(savedList.map((s) => s.id));
+  const readyIds = new Set(savedList.filter((s) => s.status === 'ready').map((s) => s.id));
   const [building, setBuilding] = useState(false);
   const [buildMsg, setBuildMsg] = useState<string | null>(null);
 
@@ -87,6 +90,7 @@ export function Today({ uid }: { uid: string }) {
                 article={a}
                 why={ed.edition.why?.[a.id]}
                 saved={savedIds.has(a.id)}
+                onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
                 onToggleSave={toggleSave}
               />
             ))}
@@ -106,6 +110,7 @@ export function Today({ uid }: { uid: string }) {
                     challenge
                     why={ed.edition.why?.[a.id]}
                     saved={savedIds.has(a.id)}
+                    onOpen={readyIds.has(a.id) ? () => onOpen(a.id) : undefined}
                     onToggleSave={toggleSave}
                   />
                 ))}
