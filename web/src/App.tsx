@@ -106,12 +106,12 @@ function SignedIn({ user }: { user: User }) {
       {reading ? (
         <Reader uid={user.uid} articleId={reading} prefs={prefs} onBack={closeReader} />
       ) : (
-        <>
+        <div className="has-nav">
           {tab === 'today' && <Today uid={user.uid} onOpen={openReader} />}
           {tab === 'list' && <ReadingList uid={user.uid} onOpen={openReader} />}
           {tab === 'prefs' && <Preferences user={user} prefs={prefs} />}
           <BottomNav tab={tab} onChange={go} />
-        </>
+        </div>
       )}
     </SavedProvider>
   );

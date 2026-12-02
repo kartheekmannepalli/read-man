@@ -42,7 +42,7 @@ export function ReadingList({ uid, onOpen }: Props) {
   const finished = items.filter((s) => s.readAt);
 
   return (
-    <main className="app">
+    <main className="app list">
       <header className="screen-header">
         <p className="eyebrow">Saved for later</p>
         <h1 className="screen-title">Reading list</h1>

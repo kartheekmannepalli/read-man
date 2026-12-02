@@ -26,7 +26,7 @@ export function Onboarding({ uid, initial }: { uid: string; initial: Prefs }) {
   }
 
   return (
-    <main className="app">
+    <main className="app form">
       <header className="screen-header">
         <p className="eyebrow">
           Step {step + 1} of {STEPS.length}

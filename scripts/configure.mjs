@@ -51,6 +51,8 @@ try {
   env = readFileSync(envPath, 'utf8');
 } catch {}
 env = env.replace(/^OWNER_UID=.*\n?/m, '');
+// Non-interactive deploys fail on any param without a value, even one with a default.
+if (!/^LLM_MONTHLY_CAP_USD=/m.test(env)) env += `${env && !env.endsWith('\n') ? '\n' : ''}LLM_MONTHLY_CAP_USD=5\n`;
 writeFileSync(envPath, `OWNER_UID=${owner}\n${env}`);
 console.log('functions/.env: OWNER_UID set');
 console.log('\nNext: npm run deploy');

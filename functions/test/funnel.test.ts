@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFS, type Candidate, type Outlet, type Prefs } from '@shared';
 
-// Fake 2-d "embeddings": x = tech-ness, y = politics-ness.
+// Fake "embeddings": x = tech-ness, y = politics-ness, plus a dimension of its own per headline
+// so different stories aren't near-identical (which would merge them as one story).
+// Titles starting with "SAME:" share one vector, to test same-story merging.
 vi.mock('../src/lib/embed', () => ({
   ensureEmbeddings: vi.fn(async (_db: unknown, items: { id: string; title: string }[]) => {
     const m = new Map<string, number[]>();
-    for (const it of items) m.set(it.id, /chip|AI|software/i.test(it.title) ? [1, 0] : [0, 1]);
+    items.forEach((it, k) => {
+      const v = new Array(2 + items.length).fill(0);
+      v[/chip|AI|software/i.test(it.title) ? 0 : 1] = 0.5;
+      v[/^SAME:/.test(it.title) ? 2 : 2 + k] = Math.sqrt(0.75);
+      m.set(it.id, v);
+    });
     return m;
   }),
   profileVector: vi.fn(async () => [1, 0]),
@@ -101,5 +108,13 @@ describe('runFunnel', () => {
   it('blend weights similarity 0.6 and quality 0.4', () => {
     expect(blend(1, 10)).toBeCloseTo(1);
     expect(blend(0.5, undefined)).toBeCloseTo(0.5);
+  });
+
+  it('treats reworded headlines with near-identical embeddings as one story', async () => {
+    llm.scoreWithHaiku.mockRejectedValueOnce(new Error('down'));
+    const same = [cand('a.com', 'SAME: AI chip maker hit by export ban'), cand('b.com', 'SAME: Chipmaker faces new US export curbs on AI')];
+    const { result } = await runFunnel([...same, ...cands], outlets, prefs, deps);
+    const ids = [...result.picks, ...result.challenge].map((p) => p.article.id);
+    expect(same.filter((c) => ids.includes(c.id))).toHaveLength(1);
   });
 });

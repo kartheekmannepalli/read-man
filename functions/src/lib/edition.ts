@@ -57,6 +57,28 @@ export function shortlist(scored: Scored[], sims: Map<string, number>, prefs: Pr
   return { main, challenge };
 }
 
+/** Headlines this close in meaning are the same story told differently (MiniLM vectors are unit length). */
+export const SAME_STORY_COSINE = 0.8;
+
+/** Join title clusters whose items embed nearly the same, so reworded headlines count as one story. */
+export function mergeClustersByVector(scored: Scored[], vecs: Map<string, number[]>): void {
+  const parent = new Map<string, string>();
+  const find = (c: string): string => {
+    while (parent.has(c) && parent.get(c) !== c) c = parent.get(c)!;
+    return c;
+  };
+  const withVec = scored.filter((s) => vecs.has(s.candidate.id));
+  for (let i = 0; i < withVec.length; i++) {
+    const a = vecs.get(withVec[i].candidate.id)!;
+    for (let j = 0; j < i; j++) {
+      const ra = find(withVec[i].clusterId);
+      const rb = find(withVec[j].clusterId);
+      if (ra !== rb && dot(a, vecs.get(withVec[j].candidate.id)!) >= SAME_STORY_COSINE) parent.set(ra, rb);
+    }
+  }
+  for (const s of scored) s.clusterId = find(s.clusterId);
+}
+
 /**
  * The tiered ranking funnel: rules → embeddings → one Claude Haiku call on ~40 items.
  * Each later stage is optional: if it fails, the edition ships with the stage before it.
@@ -78,6 +100,7 @@ export async function runFunnel(
     );
     const profile = await profileVector(prefs.topics, prefs.interest);
     sims = new Map(scored.map((s) => [s.candidate.id, vecs.has(s.candidate.id) ? dot(profile, vecs.get(s.candidate.id)!) : -1]));
+    mergeClustersByVector(scored, vecs);
   } catch (e) {
     return {
       result: selectEdition(scored, prefs),

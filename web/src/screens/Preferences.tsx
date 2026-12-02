@@ -4,6 +4,7 @@ import { savePrefs } from '../data';
 import { signOut } from '../firebase';
 import { SaveFromAnywhere } from '../components/SaveFromAnywhere';
 import { PushToggle } from '../components/PushToggle';
+import { InstallApp } from '../components/InstallApp';
 import { DeliveryFields, LeaningField, RegionsField, TopicsField } from '../components/PrefsFields';
 
 export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
@@ -12,7 +13,7 @@ export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
     savePrefs(user.uid, { [k]: v } as Partial<Prefs>).catch((e) => alert(`Couldn’t save: ${(e as Error).message}`));
   };
   return (
-    <main className="app">
+    <main className="app form">
       <header className="screen-header">
         <p className="eyebrow">Settings</p>
         <h1 className="screen-title">Preferences</h1>
@@ -38,6 +39,7 @@ export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
       <DeliveryFields prefs={prefs} set={set} />
       <LeaningField prefs={prefs} set={set} />
 
+      <InstallApp />
       <SaveFromAnywhere />
 
       <section className="field">

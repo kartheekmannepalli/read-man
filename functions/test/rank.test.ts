@@ -128,7 +128,7 @@ describe('rank', () => {
     expect(sides.some((b) => b!.includes('Right'))).toBe(true);
   });
 
-  it('caps same-story coverage at 2 picks', () => {
+  it('keeps one pick per story', () => {
     const title = 'Federal Reserve holds interest rates steady amid inflation worries';
     const r = rank(
       ['center.com', 'center2.com', 'leanleft.com', 'left.com'].map((d) =>
@@ -138,7 +138,7 @@ describe('rank', () => {
       { ...prefs, picksPerDay: 5 },
       now,
     );
-    expect(r.picks).toHaveLength(2);
+    expect(r.picks).toHaveLength(1);
     expect(r.picks[0].why).toMatch(/covered by 4 outlets/);
   });
 });
@@ -151,5 +151,31 @@ describe('clusterByTitle', () => {
     const m = clusterByTitle([a, b, c]);
     expect(m.get(b.id)).toBe(a.id);
     expect(m.get(c.id)).toBe(c.id);
+  });
+
+  it('groups a short headline with a longer rewrite of the same story', () => {
+    const a = cand({ outletDomain: 'thehill.com', title: "Ayanna Pressley hospitalized with 'debilitating head pain'" });
+    const b = cand({
+      outletDomain: 'foxnews.com',
+      title: "Rep. Ayanna Pressley hospitalized after suffering 'debilitating head pain' at Capitol, office says",
+    });
+    expect(clusterByTitle([a, b]).get(b.id)).toBe(a.id);
+  });
+});
+
+describe('same story from two outlets', () => {
+  it('shows up once, not in both picks and challenge', () => {
+    const r = rank(
+      [
+        cand({ outletDomain: 'center.com', title: "Ayanna Pressley hospitalized with 'debilitating head pain'", feedTopic: 'Politics' }),
+        cand({ outletDomain: 'right.com', title: "Rep. Ayanna Pressley hospitalized after suffering 'debilitating head pain'", feedTopic: 'Politics' }),
+        cand({ outletDomain: 'leanleft.com', title: 'Senate passes farm bill after long standoff', feedTopic: 'Politics' }),
+      ],
+      outlets,
+      { ...prefs, topics: ['Politics'], picksPerDay: 3, challenge: 1 },
+      now,
+    );
+    const titles = [...r.picks, ...r.challenge].map((p) => p.article.title);
+    expect(titles.filter((t) => t.includes('Pressley'))).toHaveLength(1);
   });
 });
