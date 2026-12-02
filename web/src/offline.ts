@@ -12,13 +12,19 @@ interface Schema extends DBSchema {
     key: string;
     value: ArticleContent & { cachedAt: number };
   };
+  /** Links saved or shared while offline, sent when the connection returns. */
+  outbox: {
+    key: string;
+    value: { url: string; source: 'link' | 'share'; at: number };
+  };
 }
 
 let dbp: Promise<IDBPDatabase<Schema>> | null = null;
 function db() {
-  dbp ??= openDB<Schema>('morning-read', 1, {
-    upgrade(d) {
-      d.createObjectStore('content');
+  dbp ??= openDB<Schema>('morning-read', 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) d.createObjectStore('content');
+      if (oldVersion < 2) d.createObjectStore('outbox');
     },
   });
   return dbp;
@@ -88,4 +94,20 @@ export function useOfflineSync(saved: SavedEntry[] | null): Set<string> {
     };
   }, [saved]);
   return cached;
+}
+
+export async function queueLink(url: string, source: 'link' | 'share') {
+  await (await db()).put('outbox', { url, source, at: Date.now() }, url);
+}
+
+export async function queuedLinks(): Promise<{ url: string; source: 'link' | 'share' }[]> {
+  try {
+    return await (await db()).getAll('outbox');
+  } catch {
+    return [];
+  }
+}
+
+export async function unqueueLink(url: string) {
+  await (await db()).delete('outbox', url);
 }

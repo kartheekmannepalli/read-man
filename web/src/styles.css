@@ -592,3 +592,109 @@ a { color: inherit; }
   .bottom-nav ul { grid-auto-rows: 56px; }
   .bottom-nav button { min-height: 56px; }
 }
+
+/* ---------- reading list tools ---------- */
+.list-tools { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.search {
+  min-height: var(--tap);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 14px;
+  font-size: 16px;
+}
+.segmented .count { font-weight: 500; opacity: 0.7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.list { margin-top: 8px; }
+.progress { height: 3px; border-radius: 2px; background: var(--border); margin-top: 8px; max-width: 220px; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); }
+.list-actions { gap: 0; }
+.list-actions .btn-text { min-height: 36px; font-size: 13.5px; }
+@media (min-width: 600px) {
+  .list-tools { flex-direction: row; align-items: center; }
+  .list-tools .search { flex: 1; }
+  .list-tools .segmented { flex: none; min-width: 360px; }
+}
+
+/* ---------- reader: progress, read aloud, highlights ---------- */
+.reader-bar { flex-wrap: wrap; position: sticky; }
+.reader-left { font-size: 12.5px; color: var(--muted); margin-left: auto; margin-right: 4px; white-space: nowrap; }
+.reader-tools svg { display: block; margin: 0 auto; }
+.tool[aria-pressed='true'] { color: var(--accent); }
+.reader-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; }
+.reader-progress span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 120ms linear; }
+.speech-bar,
+.selection-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.selection-bar { padding: 8px; border-radius: 16px; }
+.selection-bar .btn { min-height: var(--tap); }
+.speech-bar .btn-text { min-width: var(--tap); }
+.prose .speaking { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); }
+.prose mark {
+  background: color-mix(in srgb, #f5c84c 45%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.highlights { margin-top: 32px; }
+.highlights .section-label .btn-text { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.highlight-item {
+  all: unset;
+  display: block;
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.highlight-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.highlight-item blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid #e0b43a;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.highlight-item p { margin: 6px 0 0 15px; font-size: 14px; color: var(--muted); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  background: var(--bg);
+  border-radius: 18px 18px 0 0;
+  padding: 20px var(--gutter) calc(env(safe-area-inset-bottom) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sheet-quote { margin: 0; padding-left: 12px; border-left: 3px solid #e0b43a; font-family: var(--font-serif); font-size: 17px; max-height: 30vh; overflow: auto; }
+.sheet textarea {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 10px 12px;
+  font-size: 16px;
+  resize: vertical;
+}
+.sheet-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 600px) {
+  .sheet-backdrop { align-items: center; }
+  .sheet { border-radius: 18px; }
+}
+@media (max-width: 380px) {
+  .reader-left { display: none; }
+  .reader-tools .tool { min-width: 40px; }
+}

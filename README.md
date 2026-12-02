@@ -163,6 +163,16 @@ Preferences → **Regions** sets how many picks come from each region (default U
 - Indian outlets are rated on India's own political spectrum, and there's a separate "Indian politics" leaning, so "Outside your bubble" picks the opposite side for each outlet's region.
 - 12 Indian outlets are seeded (The Hindu, Indian Express, Hindustan Times, ThePrint, Mint, Scroll.in, The Wire, Newslaundry, NDTV, Times of India, Firstpost, Swarajya), plus GDELT queries limited to India. Their feed URLs and bias ratings are a starting point; edit the JSON and re-run the seed to adjust.
 
+## Reading features
+
+- **Reading list:** search (titles, outlets, links, highlights and notes), To read / Finished / Archived views, Archive or Delete per item, progress bar with minutes left, and Markdown export of the list with highlights.
+- **Reader:** resumes where you left off (progress is saved as you scroll), "min left" in the top bar, a progress line, Read aloud (Web Speech, paragraph by paragraph, with pause and 1× / 1.25× / 1.5× / 0.85× speed), and Share.
+- **Highlights and notes:** select text in an article, then tap Highlight or Add note. Tap a highlight to edit its note or remove it. They're listed at the end of the article with "Copy as Markdown". Stored on `users/{uid}/saved/{id}.highlights`.
+- **Offline saving:** links pasted or shared while offline are kept on the device (IndexedDB `outbox`) and sent when the connection returns.
+
+### Share to the app from Android
+Install the app from Chrome first (menu → Add to Home screen / Install app); only installed web apps appear in Android's share sheet. Then Share → Morning Read from any app. The link opens `/share`, is saved, and you land on the Reading list.
+
 ## Develop locally
 
 ```sh

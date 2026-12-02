@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "firebase": "^13.4.0",
@@ -19,9 +20,11 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^26.1.0",
     "typescript": "~5.9.0",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^5.1.2",
     "workbox-cacheable-response": "^7.4.1",
     "workbox-core": "^7.4.1",
     "workbox-expiration": "^7.4.1",

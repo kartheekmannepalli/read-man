@@ -13,7 +13,7 @@ export function sharedUrl(params: URLSearchParams): string | null {
 
 /** /share: landing page for the Android share target and the Mac bookmarklet. */
 export function Share({ onDone }: { onDone: () => void }) {
-  const [state, setState] = useState<'saving' | 'saved' | 'error'>('saving');
+  const [state, setState] = useState<'saving' | 'saved' | 'queued' | 'error'>('saving');
   const [msg, setMsg] = useState('');
   const started = useRef(false);
   const url = sharedUrl(new URLSearchParams(location.search));
@@ -29,9 +29,9 @@ export function Share({ onDone }: { onDone: () => void }) {
       return;
     }
     saveLink(url, 'share')
-      .then(() => {
-        setState('saved');
-        setTimeout(() => (isPopup ? window.close() : onDone()), 1200);
+      .then((r) => {
+        setState(r.queued ? 'queued' : 'saved');
+        setTimeout(() => (isPopup ? window.close() : onDone()), r.queued ? 2500 : 1200);
       })
       .catch((e: Error) => {
         setState('error');
@@ -45,9 +45,11 @@ export function Share({ onDone }: { onDone: () => void }) {
         <h1 className="wordmark" style={{ fontSize: 30 }}>
           {state === 'saving' && 'Saving…'}
           {state === 'saved' && 'Saved to your reading list'}
+          {state === 'queued' && 'Saved on this device'}
           {state === 'error' && 'Couldn’t save that'}
         </h1>
         {url && <p className="muted" style={{ wordBreak: 'break-all' }}>{url}</p>}
+        {state === 'queued' && <p className="muted">You’re offline. It goes to your reading list as soon as you’re back online.</p>}
         {msg && <p className="error">{msg}</p>}
         {state !== 'saving' && (
           <button className="btn block" onClick={() => (isPopup ? window.close() : onDone())}>

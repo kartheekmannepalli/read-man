@@ -165,4 +165,18 @@ export interface SavedItem {
   error?: string;
   readyAt?: unknown;
   readAt?: unknown;
+  /** Kept but hidden from "To read" and "Finished". */
+  archivedAt?: unknown;
+  /** How far through the article the reader got, 0–1. */
+  progress?: number;
+  highlights?: Highlight[];
+}
+
+/** A passage the reader marked, with an optional note. Stored on the saved item. */
+export interface Highlight {
+  id: string;
+  text: string;
+  note?: string;
+  /** ms since epoch */
+  at: number;
 }
