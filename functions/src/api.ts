@@ -106,7 +106,8 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps) {
         | undefined;
       if (!art?.storagePath || !deps.bucket) throw new HttpError(404, 'This article hasn’t been saved yet.');
       const bucket = deps.bucket();
-      res.set('Cache-Control', 'private, max-age=31536000, immutable');
+      // The app keeps its own copy in IndexedDB; always revalidate so a re-saved article isn't stale.
+      res.set('Cache-Control', 'private, no-cache');
       if (img !== undefined) {
         const p = (art.imagePaths ?? []).find((x) => new RegExp(`/img-${img}\\.`).test(x));
         if (!p) throw new HttpError(404, 'No such image.');
