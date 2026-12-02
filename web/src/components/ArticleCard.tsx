@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Article } from '@shared';
 import { BiasChip } from './BiasChip';
-import { BookmarkIcon, SparkIcon } from './Icons';
+import { BookmarkIcon, CheckIcon, SparkIcon } from './Icons';
 
 interface Props {
   article: Article;
@@ -11,9 +11,11 @@ interface Props {
   /** Set when a stored copy exists: the card opens the reader instead of the original site. */
   onOpen?: () => void;
   onToggleSave: (a: Article, save: boolean) => Promise<void>;
+  read?: boolean;
+  onToggleRead?: (a: Article, read: boolean) => Promise<void>;
 }
 
-export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggleSave }: Props) {
+export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggleSave, read, onToggleRead }: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -30,7 +32,7 @@ export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggl
   }
 
   return (
-    <article className={`card${challenge ? ' challenge' : ''}`}>
+    <article className={`card${challenge ? ' challenge' : ''}${read ? ' is-read' : ''}`}>
       <div className="card-meta">
         {a.topic && <span className="topic">{a.topic}</span>}
         {a.topic && <span className="dot" aria-hidden="true" />}
@@ -66,6 +68,17 @@ export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggl
             <span className="chip note" title="This outlet limits free articles">Metered</span>
           ) : null}
         </div>
+        <div className="card-actions">
+        {onToggleRead && (
+          <button
+            className="save-btn read-btn"
+            aria-pressed={!!read}
+            onClick={() => onToggleRead(a, !read).catch((e: Error) => setErr(e.message))}
+            title={read ? 'Mark as unread' : 'Count this toward today’s goal'}
+          >
+            <CheckIcon /> {read ? 'Read' : 'Mark read'}
+          </button>
+        )}
         {a.paywalled ? (
           <button className="save-btn" disabled title="Paywalled articles can’t be saved">
             <BookmarkIcon /> Can’t save
@@ -75,6 +88,7 @@ export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggl
             <BookmarkIcon /> {saved ? 'Saved' : 'Save'}
           </button>
         )}
+        </div>
       </div>
       {err && <p className="error">{err}</p>}
     </article>

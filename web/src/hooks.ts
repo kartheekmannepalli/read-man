@@ -43,9 +43,13 @@ export function useUserDoc(uid: string): Loadable<UserState> {
       unsub = onSnapshot(
         doc(db, 'users', uid),
         (snap) => {
-          const data = (snap.data() ?? {}) as UserDoc;
-          const { onboardedAt, updatedAt: _u, ...rest } = data;
-          setState({ status: 'ready', data: { prefs: { ...DEFAULT_PREFS, ...rest }, onboarded: !!onboardedAt } });
+          const data = (snap.data() ?? {}) as UserDoc & Record<string, unknown>;
+          // Only known pref keys: the doc also holds server-written fields (e.g. the interest profile).
+          const prefs = { ...DEFAULT_PREFS };
+          for (const k of Object.keys(DEFAULT_PREFS) as (keyof Prefs)[]) {
+            if (data[k] !== undefined) (prefs as Record<string, unknown>)[k] = data[k];
+          }
+          setState({ status: 'ready', data: { prefs, onboarded: !!data.onboardedAt } });
         },
         (error: FirestoreError) => setState({ status: 'error', error }),
       );
@@ -137,4 +141,56 @@ export function useSaved(uid: string): Loadable<SavedEntry[]> {
     return () => unsub();
   }, [uid]);
   return state;
+}
+
+/** users/{uid}/stats/streak, written by the recordRead function. */
+export interface StreakView {
+  current: number;
+  best: number;
+  todayCount: number;
+}
+
+export function useStreak(uid: string, today: string): StreakView {
+  const [v, setV] = useState<StreakView>({ current: 0, best: 0, todayCount: 0 });
+  useEffect(() => {
+    let unsub = () => {};
+    firebase().then(({ db }) => {
+      unsub = onSnapshot(
+        doc(db, 'users', uid, 'stats', 'streak'),
+        (snap) => {
+          const d = snap.data() as { current?: number; best?: number; lastReadDate?: string; todayDate?: string; todayCount?: number } | undefined;
+          const y = new Date(`${today}T12:00:00Z`);
+          y.setUTCDate(y.getUTCDate() - 1);
+          const yesterday = y.toISOString().slice(0, 10);
+          // A streak is still alive if the last read was today or yesterday.
+          const alive = d?.lastReadDate === today || d?.lastReadDate === yesterday;
+          setV({
+            current: alive ? (d?.current ?? 0) : 0,
+            best: d?.best ?? 0,
+            todayCount: d?.todayDate === today ? (d?.todayCount ?? 0) : 0,
+          });
+        },
+        () => {},
+      );
+    });
+    return () => unsub();
+  }, [uid, today]);
+  return v;
+}
+
+/** Ids finished today or earlier, from users/{uid}/reads. */
+export function useReadIds(uid: string): Set<string> {
+  const [ids, setIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let unsub = () => {};
+    firebase().then(({ db }) => {
+      unsub = onSnapshot(
+        query(collection(db, 'users', uid, 'reads'), orderBy('at', 'desc'), limit(200)),
+        (snap) => setIds(new Set(snap.docs.map((d) => d.id))),
+        () => {},
+      );
+    });
+    return () => unsub();
+  }, [uid]);
+  return ids;
 }

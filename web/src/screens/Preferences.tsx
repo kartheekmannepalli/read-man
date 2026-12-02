@@ -3,6 +3,7 @@ import type { Prefs, Theme } from '@shared';
 import { savePrefs } from '../data';
 import { signOut } from '../firebase';
 import { SaveFromAnywhere } from '../components/SaveFromAnywhere';
+import { PushToggle } from '../components/PushToggle';
 import { DeliveryFields, LeaningField, TopicsField } from '../components/PrefsFields';
 
 export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
@@ -29,6 +30,8 @@ export function Preferences({ user, prefs }: { user: User; prefs: Prefs }) {
           ))}
         </div>
       </section>
+
+      <PushToggle uid={user.uid} deliverAt={prefs.deliverAt} />
 
       <TopicsField prefs={prefs} set={set} />
       <DeliveryFields prefs={prefs} set={set} />
