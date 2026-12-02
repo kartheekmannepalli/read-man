@@ -262,6 +262,7 @@ function Row({
           <span>{meta}</span>
           {nHigh > 0 && <span>{nHigh === 1 ? '1 highlight' : `${nHigh} highlights`}</span>}
           {ready && offline && <span className="offline-dot" title="Available offline">Offline</span>}
+          {ready && !offline && <span className="muted">Saving for offline…</span>}
           {!ready && <span className={`chip ${s.status === 'pending' ? 'center' : 'note'}`}>{STATUS_LABEL[s.status]}</span>}
         </div>
         {onSite && s.excerpt && <p className="list-excerpt">{s.excerpt}</p>}

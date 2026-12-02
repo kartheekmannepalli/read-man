@@ -179,6 +179,8 @@ Preferences → **Regions** sets how many picks come from each region (default U
 
 ## Reading features
 
+- **Offline by default:** every saved article is downloaded to the device (text and images, IndexedDB) as soon as the server finishes saving it, 3 at a time, through `/api/content/{id}` on the app's own origin (no Storage CORS setup needed, works in the APK). The app asks the browser to keep this storage. "Read on site" items can't be stored in full: they open the site in the app's viewer or browser view and need a connection.
+
 - **Reading list:** search (titles, outlets, links, highlights and notes), To read / Finished / Archived views, Archive or Delete per item, progress bar with minutes left, and Markdown export of the list with highlights.
 - **Reader:** resumes where you left off (progress is saved as you scroll), "min left" in the top bar, a progress line, Read aloud (Web Speech, paragraph by paragraph, with pause and 1× / 1.25× / 1.5× / 0.85× speed), and Share.
 - **Highlights and notes:** select text in an article, then tap Highlight or Add note. Tap a highlight to edit its note or remove it. They're listed at the end of the article with "Copy as Markdown". Stored on `users/{uid}/saved/{id}.highlights`.

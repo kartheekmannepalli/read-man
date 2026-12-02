@@ -22,6 +22,9 @@ export function isDue(deliverAt: string, now: Date): boolean {
  */
 export async function notifyIfDue(db: Firestore, uid: string, date: string, prefs: Prefs, now = new Date()) {
   if (!isDue(prefs.deliverAt, now)) return 'not-due';
+  // No device registered yet: leave the edition unmarked so a later check can still notify.
+  const devices = await db.collection(`users/${uid}/devices`).get();
+  if (devices.empty) return 'no-devices';
   const edRef = db.doc(`users/${uid}/editions/${date}`);
   const claimed = await db.runTransaction(async (tx) => {
     const ed = await tx.get(edRef);
@@ -30,9 +33,6 @@ export async function notifyIfDue(db: Firestore, uid: string, date: string, pref
     return ed.data() as Edition;
   });
   if (!claimed) return 'nothing-to-send';
-
-  const devices = await db.collection(`users/${uid}/devices`).get();
-  if (devices.empty) return 'no-devices';
   const n = claimed.picks.length;
   const first = claimed.picks[0] ? ((await db.doc(`articles/${claimed.picks[0]}`).get()).get('title') as string | undefined) : undefined;
   const res = await getMessaging().sendEachForMulticast({
@@ -49,5 +49,7 @@ export async function notifyIfDue(db: Firestore, uid: string, date: string, pref
     .map((r, i) => (!r.success && /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(r.error?.code ?? '') ? devices.docs[i].ref : null))
     .filter(Boolean);
   await Promise.all(dead.map((ref) => ref!.delete()));
+  // Nobody got it: un-mark so the next delivery check tries again.
+  if (res.successCount === 0) await edRef.update({ notifiedAt: FieldValue.delete() }).catch(() => {});
   return `sent:${res.successCount}`;
 }

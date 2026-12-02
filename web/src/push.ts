@@ -6,7 +6,9 @@ import { firebase } from './firebase';
  * Web Push VAPID public key from Firebase console > Project settings > Cloud Messaging >
  * Web Push certificates. Public by design. Set by `npm run configure -- --vapid <key>`.
  */
-const VAPID_KEY = import.meta.env.VITE_FCM_VAPID_KEY as string | undefined;
+/** Public Web Push key for the read-man project (safe to commit). web/.env can override it. */
+const DEFAULT_VAPID_KEY = 'BHqLwwox32551HxYQvTWosQmlPx7tMOsxpRaIunR3DpSnawk86P25tdSlkRt_akJKHu_EfSpQPSCp0sHYc2jbEI';
+const VAPID_KEY = (import.meta.env.VITE_FCM_VAPID_KEY as string | undefined) || DEFAULT_VAPID_KEY;
 
 export type PushState = 'unsupported' | 'not-configured' | 'needs-install' | 'off' | 'on' | 'blocked';
 

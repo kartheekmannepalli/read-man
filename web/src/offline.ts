@@ -64,36 +64,92 @@ export async function loadContent(id: string): Promise<ArticleContent> {
   return c;
 }
 
+// ---------------------------------------------------------------- background download
+
+const inFlight = new Set<string>();
+const failedAt = new Map<string, number>();
+const listeners = new Set<(ids: Set<string>) => void>();
+let known = new Set<string>();
+const DOWNLOADS_AT_ONCE = 3;
+const RETRY_AFTER_MS = 60_000;
+
+function announce() {
+  for (const l of listeners) l(new Set(known));
+}
+
+/** Ask the browser not to clear our storage under pressure (Android especially). */
+let persistAsked = false;
+function askPersist() {
+  if (persistAsked) return;
+  persistAsked = true;
+  navigator.storage?.persist?.().catch(() => {});
+}
+
 /**
- * Keep IndexedDB in step with the saved list: download every ready item that
- * isn't cached yet, drop anything that was removed. Returns the cached ids.
+ * Download every ready saved article that isn't on this device yet, a few at a time,
+ * and drop copies of articles that were deleted. Safe to call often: work already in
+ * progress is never started twice, and recent failures wait a minute before retrying.
+ */
+export async function syncOffline(readyIds: string[]): Promise<void> {
+  const have = await cachedIds();
+  const wanted = new Set(readyIds);
+  for (const id of have) if (!wanted.has(id)) await remove(id).catch(() => {});
+  known = new Set([...have].filter((id) => wanted.has(id)));
+  announce();
+  if (!navigator.onLine) return;
+  const todo = readyIds.filter(
+    (id) => !known.has(id) && !inFlight.has(id) && Date.now() - (failedAt.get(id) ?? 0) > RETRY_AFTER_MS,
+  );
+  if (todo.length) askPersist();
+  const next = async (): Promise<void> => {
+    const id = todo.shift();
+    if (!id) return;
+    inFlight.add(id);
+    try {
+      await put(id, await downloadContent(id));
+      known.add(id);
+      failedAt.delete(id);
+      announce();
+    } catch {
+      failedAt.set(id, Date.now());
+    } finally {
+      inFlight.delete(id);
+    }
+    return next();
+  };
+  await Promise.all(Array.from({ length: DOWNLOADS_AT_ONCE }, next));
+}
+
+/**
+ * Keep this device's offline copies in step with the saved list. Runs whenever the set
+ * of ready articles changes (a save finishing downloads it right away), when the app
+ * comes back online, and when it returns to the foreground. Returns the cached ids.
  */
 export function useOfflineSync(saved: SavedEntry[] | null): Set<string> {
   const [cached, setCached] = useState<Set<string>>(new Set());
+  const readyKey = saved
+    ? saved
+        .filter((s) => s.status === 'ready')
+        .map((s) => s.id)
+        .join(',')
+    : null;
   useEffect(() => {
-    if (!saved) return;
-    let cancelled = false;
-    (async () => {
-      const have = await cachedIds();
-      if (!cancelled) setCached(new Set(have));
-      const wanted = new Set(saved.filter((s) => s.status === 'ready').map((s) => s.id));
-      for (const id of have) if (!wanted.has(id)) await remove(id).catch(() => {});
-      if (!navigator.onLine) return;
-      for (const id of wanted) {
-        if (cancelled || have.has(id)) continue;
-        try {
-          await put(id, await downloadContent(id));
-          have.add(id);
-          if (!cancelled) setCached(new Set([...have].filter((x) => wanted.has(x))));
-        } catch {
-          /* try again on the next change */
-        }
-      }
-    })();
+    listeners.add(setCached);
+    return () => void listeners.delete(setCached);
+  }, []);
+  useEffect(() => {
+    if (readyKey === null) return;
+    const ids = readyKey ? readyKey.split(',') : [];
+    const run = () => void syncOffline(ids).catch(() => {});
+    run();
+    const onVisible = () => document.visibilityState === 'visible' && run();
+    addEventListener('online', run);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
-      cancelled = true;
+      removeEventListener('online', run);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [saved]);
+  }, [readyKey]);
   return cached;
 }
 
