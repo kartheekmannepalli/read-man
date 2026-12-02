@@ -9,9 +9,12 @@ import { Onboarding } from './screens/Onboarding';
 import { Today } from './screens/Today';
 import { ReadingList } from './screens/ReadingList';
 import { Preferences } from './screens/Preferences';
+import { Reader } from './screens/Reader';
 
 const PATHS: Record<Tab, string> = { today: '/', list: '/list', prefs: '/preferences' };
-const tabFromPath = (p: string): Tab => (p.startsWith('/list') ? 'list' : p.startsWith('/preferences') ? 'prefs' : 'today');
+const tabFromPath = (p: string): Tab =>
+  p.startsWith('/list') || p.startsWith('/read/') ? 'list' : p.startsWith('/preferences') ? 'prefs' : 'today';
+const readerFromPath = (p: string): string | null => /^\/read\/([0-9a-f]{40})$/.exec(p)?.[1] ?? null;
 
 function Splash() {
   return (
@@ -39,18 +42,36 @@ export function App() {
 function SignedIn({ user }: { user: User }) {
   const userDoc = useUserDoc(user.uid);
   const [tab, setTab] = useState<Tab>(() => tabFromPath(location.pathname));
+  const [reading, setReading] = useState<string | null>(() => readerFromPath(location.pathname));
   useApplyTheme(userDoc.status === 'ready' ? userDoc.data.prefs.theme : undefined);
 
   useEffect(() => {
-    const onPop = () => setTab(tabFromPath(location.pathname));
+    const onPop = () => {
+      setTab(tabFromPath(location.pathname));
+      setReading(readerFromPath(location.pathname));
+    };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);
 
   const go = (t: Tab) => {
-    if (t !== tab) history.pushState(null, '', PATHS[t]);
+    if (t !== tab || reading) history.pushState(null, '', PATHS[t]);
     setTab(t);
+    setReading(null);
     scrollTo(0, 0);
+  };
+  const openReader = (id: string) => {
+    history.pushState({ reader: true }, '', `/read/${id}`);
+    setReading(id);
+    scrollTo(0, 0);
+  };
+  const closeReader = () => {
+    // Opened from inside the app: go back so the list keeps its place. Deep link: swap the URL.
+    if ((history.state as { reader?: boolean } | null)?.reader) history.back();
+    else {
+      history.replaceState(null, '', PATHS[tab]);
+      setReading(null);
+    }
   };
 
   if (userDoc.status === 'loading') return <Splash />;
@@ -65,10 +86,12 @@ function SignedIn({ user }: { user: User }) {
   const { prefs, onboarded } = userDoc.data;
   if (!onboarded) return <Onboarding uid={user.uid} initial={prefs} />;
 
+  if (reading) return <Reader articleId={reading} onBack={closeReader} />;
+
   return (
     <>
       {tab === 'today' && <Today uid={user.uid} />}
-      {tab === 'list' && <ReadingList uid={user.uid} />}
+      {tab === 'list' && <ReadingList uid={user.uid} onOpen={openReader} />}
       {tab === 'prefs' && <Preferences user={user} prefs={prefs} />}
       <BottomNav tab={tab} onChange={go} />
     </>

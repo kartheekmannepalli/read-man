@@ -29,3 +29,24 @@ export async function unsaveArticle(uid: string, articleId: string) {
   const { db } = await firebase();
   await deleteDoc(doc(db, 'users', uid, 'saved', articleId));
 }
+
+/** POST /api/save. Used by the paste box and the share target. */
+export async function saveLink(url: string, source: 'link' | 'share' = 'link'): Promise<{ id: string; status: string }> {
+  const { auth } = await firebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in first.');
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+    body: JSON.stringify({ url, source }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Couldn’t save (${res.status}).`);
+  return body;
+}
+
+/** Re-queue a failed save; the backend trigger picks it up again. */
+export async function retrySave(uid: string, articleId: string) {
+  const { db } = await firebase();
+  await setDoc(doc(db, 'users', uid, 'saved', articleId), { status: 'pending' }, { merge: true });
+}

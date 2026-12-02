@@ -79,6 +79,21 @@ Ranking (`functions/src/lib/rank.ts`), no LLM yet:
 Outlet bias ratings in `seed/outlets.json` are a hand-assigned starting point,
 not imported from a ratings service. See [seed/README.md](seed/README.md).
 
+## Saving articles (week 2)
+
+- **Save** on a pick writes `users/{uid}/saved/{id}` with `status: "pending"`.
+  The paste box (and later the share target and iOS Shortcut) calls
+  `POST /api/save {url}` with a Firebase ID token, which does the same.
+- `processSavedArticle` (Firestore trigger) picks up anything that becomes
+  `pending`: checks robots.txt, fetches the page (browser UA, 10s timeout),
+  runs Readability and DOMPurify, stores `articles/{id}/content.html` and up to
+  15 images in Cloud Storage, then marks the item `ready`.
+- **Paywalls are labelled, never bypassed.** Hard-paywall outlets aren't
+  fetched; pages with JSON-LD `isAccessibleForFree: false`, a 401/402/403, or
+  under ~800 characters of text are marked `paywalled`.
+- Failed saves show the reason and a **Retry** button, which just sets the
+  status back to `pending`.
+
 ## Develop locally
 
 ```sh

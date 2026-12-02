@@ -77,9 +77,11 @@ export interface Article {
   dek: string;
   outlet: string;
   outletDomain: string;
-  bias: Bias;
+  /** null for pasted links from outlets that aren't in outlets.json. */
+  bias: Bias | null;
   topic: Topic | null;
   publishedAt: string; // ISO 8601
+  byline?: string | null;
   minutes: number | null;
   paywalled: boolean;
   paywall: Paywall;
@@ -131,8 +133,13 @@ export interface SavedItem {
   url: string;
   title?: string;
   outlet?: string;
+  excerpt?: string;
+  minutes?: number | null;
   savedAt: unknown;
   source: SavedSource;
   status: SavedStatus;
+  /** Human-readable reason when status is failed or paywalled. */
+  error?: string;
+  readyAt?: unknown;
   readAt?: unknown;
 }

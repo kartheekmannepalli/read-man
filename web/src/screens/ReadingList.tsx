@@ -1,36 +1,143 @@
-import { useSaved } from '../hooks';
-import { unsaveArticle } from '../data';
+import { useState, type FormEvent } from 'react';
+import { useSaved, type SavedEntry } from '../hooks';
+import { retrySave, saveLink, unsaveArticle } from '../data';
 
-export function ReadingList({ uid }: { uid: string }) {
+const STATUS_LABEL: Record<SavedEntry['status'], string> = {
+  pending: 'Saving…',
+  ready: 'Ready',
+  paywalled: 'Paywalled',
+  failed: 'Couldn’t save',
+};
+
+interface Props {
+  uid: string;
+  onOpen: (articleId: string) => void;
+}
+
+export function ReadingList({ uid, onOpen }: Props) {
   const saved = useSaved(uid);
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const url = link.trim();
+    if (!url) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await saveLink(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+      setLink('');
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const items = saved.status === 'ready' ? saved.data : [];
+  const unread = items.filter((s) => !s.readAt);
+  const finished = items.filter((s) => s.readAt);
+
   return (
     <main className="app">
       <header className="screen-header">
         <p className="eyebrow">Saved for later</p>
         <h1 className="screen-title">Reading list</h1>
       </header>
-      {saved.status === 'loading' && <div className="skeleton" />}
+
+      <form className="paste" onSubmit={submit}>
+        <label htmlFor="paste" className="visually-hidden">
+          Paste a link to save
+        </label>
+        <input
+          id="paste"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="Paste a link to save"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+        />
+        <button className="btn primary" disabled={busy || !link.trim()}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+      </form>
+      {err && <p className="error">{err}</p>}
+
+      {saved.status === 'loading' && <div className="skeleton" style={{ marginTop: 16 }} />}
       {saved.status === 'error' && <p className="error">{saved.error.message}</p>}
-      {saved.status === 'ready' && saved.data.length === 0 && (
+      {saved.status === 'ready' && items.length === 0 && (
         <div className="empty">
           <h2>Nothing saved yet</h2>
-          <p>Tap Save on any pick in Today and it shows up here.</p>
+          <p>Tap Save on a pick in Today, or paste a link above.</p>
         </div>
       )}
-      {saved.status === 'ready' &&
-        saved.data.map((s) => (
-          <div className="list-item" key={s.id}>
-            <a href={s.url} target="_blank" rel="noopener noreferrer">
-              <h3>{s.title ?? s.url}</h3>
-              <span className="muted" style={{ fontSize: 13 }}>
-                {s.outlet}
-              </span>
-            </a>
-            <button className="btn-text" onClick={() => unsaveArticle(uid, s.id)} aria-label={`Remove ${s.title ?? 'article'}`}>
-              Remove
-            </button>
-          </div>
-        ))}
+
+      {unread.length > 0 && (
+        <div className="section-label">
+          <span>To read</span>
+          <small>{unread.length}</small>
+        </div>
+      )}
+      {unread.map((s) => (
+        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} />
+      ))}
+
+      {finished.length > 0 && (
+        <div className="section-label">
+          <span>Finished</span>
+          <small>{finished.length}</small>
+        </div>
+      )}
+      {finished.map((s) => (
+        <Row key={s.id} s={s} uid={uid} onOpen={onOpen} />
+      ))}
     </main>
   );
+}
+
+function Row({ s, uid, onOpen }: { s: SavedEntry; uid: string; onOpen: (id: string) => void }) {
+  const title = s.title || hostOf(s.url);
+  const ready = s.status === 'ready';
+  const meta = [s.outlet || hostOf(s.url), s.minutes ? `${s.minutes} min` : null].filter(Boolean).join(' · ');
+  return (
+    <div className={`list-item${s.readAt ? ' done' : ''}`}>
+      <div className="list-main">
+        {ready ? (
+          <button className="list-open" onClick={() => onOpen(s.id)}>
+            <h3>{title}</h3>
+          </button>
+        ) : (
+          <a href={s.url} target="_blank" rel="noopener noreferrer">
+            <h3>{title}</h3>
+          </a>
+        )}
+        <div className="list-meta">
+          <span>{meta}</span>
+          {!ready && <span className={`chip ${s.status === 'pending' ? 'center' : 'note'}`}>{STATUS_LABEL[s.status]}</span>}
+        </div>
+        {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}
+      </div>
+      <div className="list-actions">
+        {s.status === 'failed' && (
+          <button className="btn-text" onClick={() => retrySave(uid, s.id)}>
+            Retry
+          </button>
+        )}
+        <button className="btn-text muted-btn" onClick={() => unsaveArticle(uid, s.id)} aria-label={`Remove ${title}`}>
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
 }

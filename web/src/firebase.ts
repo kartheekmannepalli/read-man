@@ -18,6 +18,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage';
 import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 
 /** Must match REGION in functions/src/index.ts. */
@@ -59,6 +60,7 @@ export interface FirebaseHandles {
   auth: Auth;
   db: Firestore;
   functions: Functions;
+  storage: FirebaseStorage;
 }
 
 let handles: Promise<FirebaseHandles> | null = null;
@@ -74,12 +76,14 @@ export function firebase(): Promise<FirebaseHandles> {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     });
     const functions = getFunctions(app, FUNCTIONS_REGION);
+    const storage = getStorage(app);
     if (useEmulators) {
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
       connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+      connectStorageEmulator(storage, '127.0.0.1', 9199);
     }
-    return { auth, db, functions };
+    return { auth, db, functions, storage };
   });
   return handles;
 }
