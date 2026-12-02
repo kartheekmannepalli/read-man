@@ -149,7 +149,13 @@ export interface Edition {
 }
 
 export type SavedSource = 'pick' | 'link' | 'share';
-export type SavedStatus = 'pending' | 'ready' | 'paywalled' | 'failed';
+/**
+ * ready: full text stored for the reader. external: "Read on site" (metered or login-only
+ * pages, or only a preview was readable), opens the original where the reader's own
+ * meter or subscription applies. blocked: the site refuses automated readers.
+ * paywalled: a hard-paywall outlet. failed: something went wrong (retryable).
+ */
+export type SavedStatus = 'pending' | 'ready' | 'external' | 'blocked' | 'paywalled' | 'failed';
 
 /** users/{uid}/saved/{articleId} */
 export interface SavedItem {

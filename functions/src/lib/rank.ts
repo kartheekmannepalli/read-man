@@ -131,11 +131,17 @@ export function applyRules(cands: Candidate[], outlets: Map<string, Outlet>, now
   return [...byId.values()];
 }
 
+/** Metered outlets rank lower so free-to-read articles fill most of the edition. */
+export const METERED_PENALTY = 0.2;
+export function meteredPenalty(o: Pick<Outlet, 'paywall'>): number {
+  return o.paywall === 'metered' ? METERED_PENALTY : 0;
+}
+
 export function score(s: Omit<Scored, 'score'>): number {
   const recency = Math.pow(0.5, Math.max(0, s.ageHours) / RECENCY_HALF_LIFE_H);
   const coverage = Math.min(s.clusterSize - 1, 3) * 0.04; // a story several outlets ran
   const hasDek = s.candidate.dek.length >= 60 ? 0.03 : 0;
-  return (s.topicMatch ? 0.6 : 0) + 0.35 * recency + coverage + hasDek;
+  return (s.topicMatch ? 0.6 : 0) + 0.35 * recency + coverage + hasDek - meteredPenalty(s.outlet);
 }
 
 function toArticle(s: Scored): Article {

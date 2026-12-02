@@ -1,15 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { SavedEntry } from '../hooks';
 import { useSavedState } from '../saved-context';
-import { retrySave, saveLink, setArchived, unsaveArticle } from '../data';
+import { markRead, retrySave, saveLink, setArchived, unsaveArticle } from '../data';
 import { exportMarkdown } from '../export';
 
 const STATUS_LABEL: Record<SavedEntry['status'], string> = {
   pending: 'Saving…',
   ready: 'Ready',
+  external: 'Read on site',
+  blocked: 'Read on site',
   paywalled: 'Paywalled',
   failed: 'Couldn’t save',
 };
+/** Saved, but read on the outlet's own site (meter, login, or the site blocks readers). */
+const ON_SITE = new Set<SavedEntry['status']>(['external', 'blocked', 'paywalled']);
 
 type View = 'unread' | 'finished' | 'archived';
 const VIEWS: { id: View; label: string }[] = [
@@ -171,6 +175,7 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
     .filter(Boolean)
     .join(' · ');
   const nHigh = s.highlights?.length ?? 0;
+  const onSite = ON_SITE.has(s.status);
   return (
     <div className={`list-item${s.readAt ? ' done' : ''}`}>
       <div className="list-main">
@@ -189,15 +194,26 @@ function Row({ s, uid, onOpen, offline }: { s: SavedEntry; uid: string; onOpen: 
           {ready && offline && <span className="offline-dot" title="Available offline">Offline</span>}
           {!ready && <span className={`chip ${s.status === 'pending' ? 'center' : 'note'}`}>{STATUS_LABEL[s.status]}</span>}
         </div>
+        {onSite && s.excerpt && <p className="list-excerpt">{s.excerpt}</p>}
         {progress > 0 && (
           <div className="progress" role="progressbar" aria-label="Read so far" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
         {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}
+        {onSite && (
+          <div className="list-onsite">
+            <a className="btn-text" href={s.url} target="_blank" rel="noopener noreferrer">
+              Open on {s.outlet || hostOf(s.url)} ↗
+            </a>
+            <button className="btn-text muted-btn" onClick={() => markRead(uid, s.id, !s.readAt, { saved: true })}>
+              {s.readAt ? 'Mark unread' : 'Mark finished'}
+            </button>
+          </div>
+        )}
       </div>
       <div className="list-actions">
-        {s.status === 'failed' && (
+        {(s.status === 'failed' || s.status === 'blocked' || s.status === 'paywalled') && (
           <button className="btn-text" onClick={() => retrySave(uid, s.id)}>
             Retry
           </button>

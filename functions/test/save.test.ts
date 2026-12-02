@@ -9,6 +9,7 @@ const paywalled = readFileSync(new URL('./fixtures/article-paywalled.html', impo
 const outlets = new Map<string, Outlet>([
   ['example.com', { domain: 'example.com', name: 'Example News', bias: 'Center', paywall: 'none', region: 'US', feeds: [] }],
   ['wsj.com', { domain: 'wsj.com', name: 'WSJ', bias: 'Lean Right', paywall: 'hard', region: 'US', feeds: [] }],
+  ['thehindu.com', { domain: 'thehindu.com', name: 'The Hindu', bias: 'Lean Left', paywall: 'metered', region: 'India', feeds: [] }],
 ]);
 
 function fakeBucket() {
@@ -64,10 +65,52 @@ describe('processSave', () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it('labels pages marked not free', async () => {
+  it('links out (never stores) pages marked not free', async () => {
     mockFetch({ 'https://example.com/p': () => new Response(paywalled, { headers: { 'content-type': 'text/html' } }) });
-    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://example.com/p' }, outlets);
-    expect(r.outcome.status).toBe('paywalled');
+    const bucket = fakeBucket();
+    const r = await processSave(fakeDb as never, bucket as never, 'x', { url: 'https://example.com/p' }, outlets);
+    expect(r.outcome.status).toBe('external');
+    expect(r.article).toBeUndefined();
+    expect(bucket.files.size).toBe(0);
+    expect(r.outcome).toMatchObject({ meta: { outlet: 'Example News' } });
+  });
+
+  it('metered outlets: marked pages become "Read on site" with a meter note', async () => {
+    mockFetch({ 'https://www.thehindu.com/a': () => new Response(paywalled, { headers: { 'content-type': 'text/html' } }) });
+    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://www.thehindu.com/a' }, outlets);
+    expect(r.outcome).toMatchObject({ status: 'external', error: expect.stringMatching(/limits free articles/) });
+  });
+
+  it('metered outlets: a short unmarked article is still saved', async () => {
+    const short = '<html><head><title>Brief</title></head><body><article><h1>Brief</h1><p>' + 'A short news brief sentence. '.repeat(12) + '</p></article></body></html>';
+    mockFetch({ 'https://www.thehindu.com/b': () => new Response(short, { headers: { 'content-type': 'text/html' } }) });
+    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://www.thehindu.com/b' }, outlets);
+    expect(r.outcome.status).toBe('ready');
+  });
+
+  it('free outlets: a short extract links out instead of saving a stub', async () => {
+    const short = '<html><head><title>Brief</title></head><body><article><h1>Brief</h1><p>' + 'A short news brief sentence. '.repeat(12) + '</p></article></body></html>';
+    mockFetch({ 'https://example.com/s': () => new Response(short, { headers: { 'content-type': 'text/html' } }) });
+    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://example.com/s' }, outlets);
+    expect(r.outcome.status).toBe('external');
+  });
+
+  it('retries a 403 once with an honest user agent', async () => {
+    const f = vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const u = input.toString();
+      if (u.endsWith('/robots.txt')) return new Response('', { status: 404 });
+      const ua = new Headers(init?.headers).get('user-agent') || '';
+      return /ReadMan/.test(ua) ? new Response(html, { headers: { 'content-type': 'text/html' } }) : new Response('no', { status: 403 });
+    });
+    vi.stubGlobal('fetch', f);
+    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://example.com/g' }, outlets);
+    expect(r.outcome.status).toBe('ready');
+  });
+
+  it('marks sites that keep refusing as blocked, not paywalled', async () => {
+    mockFetch({ 'https://example.com/b': () => new Response('no', { status: 403 }) });
+    const r = await processSave(fakeDb as never, fakeBucket() as never, 'x', { url: 'https://example.com/b' }, outlets);
+    expect(r.outcome).toMatchObject({ status: 'blocked', error: expect.stringMatching(/blocks automated readers/) });
   });
 
   it('respects robots.txt', async () => {

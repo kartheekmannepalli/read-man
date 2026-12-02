@@ -698,3 +698,8 @@ a { color: inherit; }
   .reader-left { display: none; }
   .reader-tools .tool { min-width: 40px; }
 }
+
+/* ---------- "Read on site" rows ---------- */
+.list-excerpt { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.list-onsite { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; }
+.list-onsite .btn-text { padding: 0; text-decoration: none; display: inline-flex; align-items: center; }
