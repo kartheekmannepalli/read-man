@@ -9,6 +9,7 @@ import { markHtml, newHighlight } from '../highlights';
 import { canSpeak, useSpeech } from '../speech';
 import { highlightsMarkdown } from '../export';
 import { HighlightSheet, type SheetState } from '../components/HighlightSheet';
+import { RateButtons } from '../components/RateButtons';
 
 interface Props {
   uid: string;
@@ -272,6 +273,10 @@ export function Reader({ uid, articleId, prefs, onBack }: Props) {
               </section>
             )}
             <div className="reader-end">
+              <div className="reader-rate">
+                <p>How was this one? It shapes tomorrow’s picks.</p>
+                <RateButtons article={{ id: articleId, title: a.title, dek: a.dek }} labels />
+              </div>
               {entry && (
                 <button
                   className={`btn block${finished ? '' : ' primary'}`}

@@ -179,6 +179,8 @@ Preferences → **Regions** sets how many picks come from each region (default U
 
 ## Reading features
 
+- **Ratings:** 👍 "More like this" / 👎 "Less like this" on Today cards, in the reader and on Reading list rows (`users/{uid}/ratings/{id}`). The `recordRating` trigger nudges the interest profile toward liked articles (weight 0.35, stronger than a save) and builds a separate "disliked" vector that is subtracted from the profile, so tomorrow's embedding ranking reflects them. Tap again to clear.
+
 - **Offline by default:** every saved article is downloaded to the device (text and images, IndexedDB) as soon as the server finishes saving it, 3 at a time, through `/api/content/{id}` on the app's own origin (no Storage CORS setup needed, works in the APK). The app asks the browser to keep this storage. "Read on site" items can't be stored in full: they open the site in the app's viewer or browser view and need a connection.
 
 - **Reading list:** search (titles, outlets, links, highlights and notes), To read / Finished / Archived views, Archive or Delete per item, progress bar with minutes left, and Markdown export of the list with highlights.

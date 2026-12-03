@@ -46,3 +46,20 @@ describe('embeddings cache', () => {
     expect(warn).toHaveBeenCalled();
   });
 });
+
+import { blendProfile } from '../src/lib/embed';
+import { dot } from '../src/lib/vectors';
+
+describe('blendProfile', () => {
+  const seed = [Math.SQRT1_2, Math.SQRT1_2, 0];
+  it('moves toward liked and away from disliked articles', () => {
+    const liked = [1, 0, 0];
+    const disliked = [0, 1, 0];
+    const p = blendProfile(seed, { learned: liked, updates: 10, disliked, dislikes: 10 });
+    expect(dot(p, liked)).toBeGreaterThan(dot(seed, liked));
+    expect(dot(p, disliked)).toBeLessThan(dot(seed, disliked));
+  });
+  it('is the seed with no history', () => {
+    expect(blendProfile(seed, undefined)).toEqual(seed);
+  });
+});

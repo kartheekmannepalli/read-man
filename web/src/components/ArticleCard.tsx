@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Article } from '@shared';
 import { BiasChip } from './BiasChip';
 import { BookmarkIcon, CheckIcon, SparkIcon } from './Icons';
+import { RateButtons } from './RateButtons';
 
 interface Props {
   article: Article;
@@ -53,12 +54,17 @@ export function ArticleCard({ article: a, why, challenge, saved, onOpen, onToggl
         <h3 className="card-title">{a.title}</h3>
         {a.dek && <p className="card-dek">{a.dek}</p>}
       </a>
-      {why && (
-        <div className="card-why">
-          <SparkIcon />
-          <span>{why}</span>
-        </div>
-      )}
+      <div className="card-why-row">
+        {why ? (
+          <div className="card-why">
+            <SparkIcon />
+            <span>{why}</span>
+          </div>
+        ) : (
+          <span />
+        )}
+        <RateButtons article={a} />
+      </div>
       <div className="card-foot">
         <div className="flags">
           {a.minutes ? <span>{a.minutes} min read</span> : <span>{timeAgo(a.publishedAt)}</span>}
