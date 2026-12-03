@@ -54,3 +54,15 @@ export const FlameIcon = () => (
     <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2-4.6.3 1.6 1.2 2.6 2.2 2.6C11 8.6 11 6 12 3z" />
   </svg>
 );
+export const ThumbUpIcon = () => (
+  <svg {...base}>
+    <path d="M7 10v10H4V10h3Z" />
+    <path d="M7 10l4-7c1.4 0 2.3 1.2 2 2.6L12.4 9H18a2 2 0 0 1 2 2.3l-1.2 6.9A2 2 0 0 1 16.8 20H7" />
+  </svg>
+);
+export const ThumbDownIcon = () => (
+  <svg {...base}>
+    <path d="M7 14V4H4v10h3Z" />
+    <path d="M7 14l4 7c1.4 0 2.3-1.2 2-2.6L12.4 15H18a2 2 0 0 0 2-2.3l-1.2-6.9A2 2 0 0 0 16.8 4H7" />
+  </svg>
+);

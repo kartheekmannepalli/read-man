@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { SiteViewer } from '../components/SiteViewer';
+import { RateButtons } from '../components/RateButtons';
 import { openOnSite, takePendingFinish } from '../onsite';
 import type { SavedEntry } from '../hooks';
 import { useSavedState } from '../saved-context';
@@ -272,6 +273,7 @@ function Row({
           </div>
         )}
         {s.error && s.status !== 'ready' && <p className="list-error">{s.error}</p>}
+        {s.status !== 'pending' && s.status !== 'failed' && <RateButtons article={{ id: s.id, title: s.title, dek: s.excerpt }} />}
         {onSite && (
           <div className="list-onsite">
             <button className="btn-text" onClick={() => onOpenSite(s)} disabled={opening}>

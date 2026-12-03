@@ -159,3 +159,13 @@ export async function canFrame(url: string): Promise<boolean> {
     return false;
   }
 }
+
+export type Rating = 1 | -1;
+
+/** "More like this" (1) / "Less like this" (-1), or clear (0). The backend learns from it. */
+export async function rateArticle(uid: string, a: { id: string; title?: string; dek?: string }, r: Rating | 0) {
+  const { db } = await firebase();
+  const ref = doc(db, 'users', uid, 'ratings', a.id);
+  if (r === 0) await deleteDoc(ref);
+  else await setDoc(ref, { r, title: a.title ?? '', dek: (a.dek ?? '').slice(0, 400), at: serverTimestamp() });
+}

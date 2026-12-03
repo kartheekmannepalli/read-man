@@ -103,28 +103,53 @@ export const TOPIC_SEEDS: Record<Topic, string> = {
 };
 
 export interface Interest {
-  /** EMA of saved/finished article vectors. */
+  /** EMA of saved, finished and thumbs-up article vectors. */
   learned?: number[] | null;
   updates?: number;
+  /** EMA of thumbs-down ("less like this") article vectors. */
+  disliked?: number[] | null;
+  dislikes?: number;
 }
 
 /** Profile = topic seeds blended with what the reader actually saves and finishes. */
 export async function profileVector(topics: Topic[], interest: Interest | undefined): Promise<number[]> {
   const seeds = await embed(topics.map((t) => TOPIC_SEEDS[t]));
   const seed = normalize(mean(seeds));
-  const learned = interest?.learned;
-  if (!learned?.length) return seed;
-  const w = Math.min(1, (interest?.updates ?? 0) / 10); // trust history as it builds up
-  return normalize(seed.map((x, i) => x + w * learned[i]));
+  return blendProfile(seed, interest);
 }
 
-/** Nudge users/{uid}.interest toward an article the reader saved (weight ~0.15) or finished (~0.25). */
-export async function learnFrom(db: Firestore, uid: string, article: { id: string; title: string; dek: string }, weight: number) {
+/** seed + what you like − what you don't, each trusted more as ratings build up. */
+export function blendProfile(seed: number[], interest: Interest | undefined): number[] {
+  const learned = interest?.learned;
+  const disliked = interest?.disliked;
+  const w = learned?.length ? Math.min(1, (interest?.updates ?? 0) / 10) : 0;
+  const wd = disliked?.length ? Math.min(0.6, (interest?.dislikes ?? 0) / 10) : 0;
+  if (!w && !wd) return seed;
+  return normalize(seed.map((x, i) => x + w * (learned?.[i] ?? 0) - wd * (disliked?.[i] ?? 0)));
+}
+
+/**
+ * Nudge users/{uid}.interest toward an article the reader saved (~0.15), finished (~0.25)
+ * or rated up (~0.35), or, with `dislike`, record it as "less like this".
+ */
+export async function learnFrom(
+  db: Firestore,
+  uid: string,
+  article: { id: string; title: string; dek: string },
+  weight: number,
+  opts: { dislike?: boolean } = {},
+) {
   const vec = (await ensureEmbeddings(db, [article])).get(article.id);
   if (!vec) return;
   const ref = db.doc(`users/${uid}`);
   await db.runTransaction(async (tx) => {
     const cur = ((await tx.get(ref)).get('interest') ?? {}) as Interest;
-    tx.set(ref, { interest: { learned: compact(ema(cur.learned, vec, weight)), updates: (cur.updates ?? 0) + 1 } }, { merge: true });
+    const next = opts.dislike
+      ? { disliked: compact(ema(cur.disliked, vec, weight)), dislikes: (cur.dislikes ?? 0) + 1 }
+      : { learned: compact(ema(cur.learned, vec, weight)), updates: (cur.updates ?? 0) + 1 };
+    tx.set(ref, { interest: next }, { merge: true });
   });
 }
+
+/** How much one rating moves the profile. Stronger than a save: it's an explicit signal. */
+export const RATING_WEIGHT = 0.35;

@@ -12,7 +12,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { editionDate, EDITION_TIME_ZONE, TOPICS, type Candidate, type Outlet, type SavedItem, type Topic } from '@shared';
 import { collectFeed as fetchFeed, collectGdelt, collectHackerNews } from './lib/collect';
 import { runFunnel } from './lib/edition';
-import { learnFrom, type Interest } from './lib/embed';
+import { learnFrom, RATING_WEIGHT, type Interest } from './lib/embed';
 import { notifyIfDue } from './lib/push';
 import { applyRead, EMPTY_STREAK, undoRead, type Streak } from './lib/streak';
 import { processSave, recordSave } from './lib/save';
@@ -287,6 +287,27 @@ export const recordRead = onDocumentWritten(
         );
       }
     }
+  },
+);
+
+/**
+ * users/{uid}/ratings/{articleId} {r: 1 | -1}: "More like this" / "Less like this" from a card,
+ * the reader or the Reading list. Each new or changed rating teaches the interest profile.
+ */
+export const recordRating = onDocumentWritten(
+  { document: 'users/{uid}/ratings/{articleId}', memory: '2GiB', timeoutSeconds: 120, retry: false },
+  async (event) => {
+    const { uid, articleId } = event.params;
+    if (uid !== OWNER_UID.value()) return;
+    const before = event.data?.before.data() as { r?: number } | undefined;
+    const after = event.data?.after.data() as { r?: number; title?: string; dek?: string } | undefined;
+    if (!after || (after.r !== 1 && after.r !== -1) || before?.r === after.r) return; // cleared or unchanged
+    const a = (await db.doc(`articles/${articleId}`).get()).data() as Partial<Article> | undefined;
+    const title = a?.title || after.title;
+    if (!title) return;
+    await learnFrom(db, uid, { id: articleId, title, dek: a?.dek || after.dek || '' }, RATING_WEIGHT, { dislike: after.r === -1 }).catch(
+      (e) => logger.warn('Profile update from rating failed', { error: (e as Error).message }),
+    );
   },
 );
 
