@@ -1,19 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>Read Man</title>
-  <rect width="512" height="512" rx="112" fill="#2F55C8"/>
-  <g transform="translate(256 256) scale(1.0) translate(-256 -269)">
-  <!-- head -->
-  <circle cx="256" cy="168" r="64" fill="#FAFAF7"/>
-  <!-- open book held up -->
-  <path d="M256 296 C214 268 156 258 96 266 V404 C156 396 214 406 256 434 Z" fill="#FAFAF7"/>
-  <path d="M256 296 C298 268 356 258 416 266 V404 C356 396 298 406 256 434 Z" fill="#E4E2DC"/>
-  <!-- lines of text -->
-  <g stroke="#2F55C8" stroke-width="10" stroke-linecap="round" opacity=".55">
-    <path d="M128 304 C164 300 198 306 226 318" fill="none"/>
-    <path d="M128 336 C164 332 198 338 226 350" fill="none"/>
-    <path d="M128 368 C164 364 198 370 226 382" fill="none"/>
-    <path d="M384 304 C348 300 314 306 286 318" fill="none"/>
-    <path d="M384 336 C348 332 314 338 286 350" fill="none"/>
-  </g>
-  </g>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff4d6d"/>
+      <stop offset="1" stop-color="#ff8f4d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#0b0b10"/>
+  <rect x="96" y="96" width="320" height="320" rx="84" fill="url(#g)"/>
+  <path d="M222 182v148a10 10 0 0 0 15.4 8.4l114-74a10 10 0 0 0 0-16.8l-114-74A10 10 0 0 0 222 182Z" fill="#fff"/>
 </svg>

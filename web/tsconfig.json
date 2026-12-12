@@ -19,20 +19,15 @@
     "types": [
       "vite/client",
       "vite-plugin-pwa/client"
-    ],
-    "paths": {
-      "@shared": [
-        "../shared/src/index.ts"
-      ],
-      "@shared/*": [
-        "../shared/src/*"
-      ]
-    }
+    ]
   },
   "include": [
     "src",
     "vite.config.ts",
-    "../shared/src"
+    "dev",
+    "test",
+    "../functions/src/types.ts",
+    "../functions/src/verdict.ts", "../functions/src/foryou.ts"
   ],
   "exclude": [
     "src/sw.ts"

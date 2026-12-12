@@ -8,11 +8,12 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"],
-    "paths": {
-      "@shared": ["../shared/src/index.ts"],
-      "@shared/*": ["../shared/src/*"]
-    }
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src", "test", "../shared/src"]
+  "include": [
+    "src",
+    "test"
+  ]
 }

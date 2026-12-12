@@ -1,118 +1,238 @@
-import { useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
-import { useAuthUser, useUserDoc } from './hooks';
-import { useApplyTheme } from './theme';
-import { BottomNav, type Tab } from './components/BottomNav';
-import { SignIn } from './screens/SignIn';
-import { Locked } from './screens/Locked';
-import { Onboarding } from './screens/Onboarding';
-import { Today } from './screens/Today';
-import { ReadingList } from './screens/ReadingList';
-import { Preferences } from './screens/Preferences';
-import { Reader } from './screens/Reader';
-import { SavedProvider } from './saved-context';
-import { Share } from './screens/Share';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { MOCK, setTokenSource } from './api';
+import { firestoreStore, localStore, type Store } from './store';
+import type { ListId, MovieSummary, WatchItem } from './types';
+import { ListTarget, WatchlistProvider, useWatchlist } from './watchlist';
+import { Discover } from './screens/Discover';
+import { Watchlist } from './screens/Watchlist';
+import { MovieSheet } from './components/MovieSheet';
+import { Settings } from './components/Settings';
+import { CompassIcon, ListIcon, SearchIcon, SettingsIcon } from './components/Icons';
 
-const PATHS: Record<Tab, string> = { today: '/', list: '/list', prefs: '/preferences' };
-const tabFromPath = (p: string): Tab =>
-  p.startsWith('/list') || p.startsWith('/read/') ? 'list' : p.startsWith('/preferences') ? 'prefs' : 'today';
-const readerFromPath = (p: string): string | null => /^\/read\/([0-9a-f]{40})$/.exec(p)?.[1] ?? null;
+type Tab = 'list' | 'discover';
+interface User {
+  uid: string;
+  name: string | null;
+  email: string | null;
+  photo: string | null;
+}
+type Session = { state: 'loading' } | { state: 'signedOut' } | { state: 'ready'; user: User; store: Store };
 
-function Splash() {
-  return (
-    <main className="app">
-      <div className="center-screen" aria-busy="true">
-        <h1 className="wordmark">Read Man</h1>
-      </div>
-    </main>
-  );
+const tabFromPath = (): Tab => (location.pathname.startsWith('/discover') ? 'discover' : 'list');
+
+function useSession(): Session {
+  const [s, setS] = useState<Session>(() => (MOCK ? { state: 'ready', user: { uid: 'mock', name: 'Demo', email: null, photo: null }, store: localStore() } : { state: 'loading' }));
+  useEffect(() => {
+    if (MOCK) return;
+    let cancelled = false;
+    let unsub = () => {};
+    void import('./firebase').then(async ({ firebase }) => {
+      const { onAuthStateChanged } = await import('firebase/auth');
+      const { auth } = firebase();
+      setTokenSource(async () => (auth.currentUser ? auth.currentUser.getIdToken() : null));
+      unsub = onAuthStateChanged(auth, async (u) => {
+        if (cancelled) return;
+        if (!u) return setS({ state: 'signedOut' });
+        const store = await firestoreStore(u.uid);
+        if (!cancelled) setS({ state: 'ready', user: { uid: u.uid, name: u.displayName, email: u.email, photo: u.photoURL }, store });
+      });
+    });
+    return () => ((cancelled = true), unsub());
+  }, []);
+  return s;
 }
 
 export function App() {
-  const auth = useAuthUser();
-  if (auth.status === 'loading') return <Splash />;
-  if (auth.status === 'error')
-    return (
-      <main className="app">
-        <p className="error">{auth.error.message}</p>
-      </main>
-    );
-  if (!auth.data) return <SignIn />;
-  return <SignedIn user={auth.data} />;
-}
+  const session = useSession();
+  const [sheet, setSheet] = useState<{ movie: MovieSummary | WatchItem; list: ListId } | null>(null);
 
-function SignedIn({ user }: { user: User }) {
-  const userDoc = useUserDoc(user.uid);
-  const [tab, setTab] = useState<Tab>(() => tabFromPath(location.pathname));
-  // Bumped after leaving /share so the component re-renders off the new path.
-  const [, setShareDone] = useState(0);
-  const [reading, setReading] = useState<string | null>(() => readerFromPath(location.pathname));
-  useApplyTheme(userDoc.status === 'ready' ? userDoc.data.prefs.theme : undefined);
-
+  // The movie sheet is a history entry, so Android's back button (and browser back) closes it.
+  const sheetOpen = useRef(false);
+  const open = useCallback((m: MovieSummary | WatchItem, list: ListId = 'mine') => {
+    // Hopping between movies inside the sheet replaces the entry, so one Back always closes it.
+    if (sheetOpen.current) history.replaceState({ ...history.state, sheet: m.id }, '');
+    else history.pushState({ ...history.state, sheet: m.id }, '');
+    sheetOpen.current = true;
+    setSheet({ movie: m, list });
+  }, []);
+  const close = useCallback(() => {
+    if (history.state?.sheet) history.back();
+    else (sheetOpen.current = false), setSheet(null);
+  }, []);
   useEffect(() => {
-    const onPop = () => {
-      setTab(tabFromPath(location.pathname));
-      setReading(readerFromPath(location.pathname));
+    // history.state survives reloads; a fresh page never starts with the sheet open.
+    if (history.state?.sheet) history.replaceState({ ...history.state, sheet: undefined }, '');
+    const on = (e: PopStateEvent) => {
+      if (!e.state?.sheet) (sheetOpen.current = false), setSheet(null);
     };
-    addEventListener('popstate', onPop);
-    return () => removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
   }, []);
 
-  const go = (t: Tab) => {
-    if (t !== tab || reading) history.pushState(null, '', PATHS[t]);
-    setTab(t);
-    setReading(null);
-    scrollTo(0, 0);
-  };
-  const openReader = (id: string) => {
-    history.pushState({ reader: true }, '', `/read/${id}`);
-    setReading(id);
-    scrollTo(0, 0);
-  };
-  const closeReader = () => {
-    // Opened from inside the app: go back so the list keeps its place. Deep link: swap the URL.
-    if ((history.state as { reader?: boolean } | null)?.reader) history.back();
-    else {
-      history.replaceState(null, '', PATHS[tab]);
-      setReading(null);
-    }
-  };
-
-  if (userDoc.status === 'loading') return <Splash />;
-  if (userDoc.status === 'error') {
-    if ((userDoc.error as { code?: string }).code === 'permission-denied') return <Locked user={user} />;
-    return (
-      <main className="app">
-        <p className="error">{userDoc.error.message}</p>
-      </main>
-    );
-  }
-  const { prefs, onboarded } = userDoc.data;
-  if (location.pathname === '/share')
-    return (
-      <Share
-        onDone={() => {
-          history.replaceState(null, '', PATHS.list);
-          setTab('list');
-          setReading(null);
-          setShareDone((n) => n + 1);
-        }}
-      />
-    );
-  if (!onboarded) return <Onboarding uid={user.uid} initial={prefs} />;
+  if (session.state === 'loading') return <div className="boot" aria-busy />;
+  if (session.state === 'signedOut') return <SignIn />;
 
   return (
-    <SavedProvider uid={user.uid}>
-      {reading ? (
-        <Reader uid={user.uid} articleId={reading} prefs={prefs} onBack={closeReader} />
-      ) : (
-        <div className="has-nav">
-          {tab === 'today' && <Today uid={user.uid} onOpen={openReader} />}
-          {tab === 'list' && <ReadingList uid={user.uid} onOpen={openReader} />}
-          {tab === 'prefs' && <Preferences user={user} prefs={prefs} />}
-          <BottomNav tab={tab} onChange={go} />
-        </div>
+    <WatchlistProvider store={session.store} onOpen={open}>
+      <Shell user={session.user} />
+      {sheet && (
+        // Adds from the sheet go to the list it was opened from.
+        <ListTarget value={sheet.list}>
+          <MovieSheet movie={sheet.movie} onClose={close} />
+        </ListTarget>
       )}
-    </SavedProvider>
+    </WatchlistProvider>
+  );
+}
+
+function Shell({ user }: { user: User }) {
+  const [tab, setTab] = useState<Tab>(tabFromPath);
+  const [focusSearch, setFocusSearch] = useState(0);
+  const [settings, setSettings] = useState(false);
+  const { items, error, toasts } = useWatchlist();
+
+  useEffect(() => {
+    const on = () => setTab(tabFromPath());
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
+
+  const go = useCallback((t: Tab, focus = false) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    const apply = () => {
+      if (tabFromPath() !== t) history.pushState(null, '', t === 'discover' ? '/discover' : '/');
+      setTab(t);
+      if (focus) setFocusSearch((n) => n + 1);
+      window.scrollTo({ top: 0 });
+    };
+    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(apply);
+    else apply();
+  }, []);
+
+  const locked = error && /permission|insufficient/i.test(error.message);
+  const want = items?.filter((i) => i.status === 'want').length ?? 0;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="brand" onClick={() => go('list')} aria-label="Reelist home">
+          <span className="brand-mark" aria-hidden>
+            ▶
+          </span>
+          Reelist
+        </button>
+        <nav className="tabs" aria-label="Main">
+          <button className={tab === 'list' ? 'is-on' : ''} onClick={() => go('list')} aria-current={tab === 'list' ? 'page' : undefined}>
+            <ListIcon size={18} /> Watchlist {want > 0 && <span className="count">{want}</span>}
+          </button>
+          <button className={tab === 'discover' ? 'is-on' : ''} onClick={() => go('discover')} aria-current={tab === 'discover' ? 'page' : undefined}>
+            <CompassIcon size={18} /> Discover
+          </button>
+        </nav>
+        <div className="topbar-actions">
+          {tab === 'list' && (
+            <button className="icon-btn" onClick={() => go('discover', true)} aria-label="Search movies">
+              <SearchIcon />
+            </button>
+          )}
+          <button className="avatar" onClick={() => setSettings(true)} aria-label="Settings">
+            {user.photo ? <img src={user.photo} alt="" referrerPolicy="no-referrer" /> : <SettingsIcon size={18} />}
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {locked ? (
+          <div className="screen">
+            <div className="empty big">
+              <p>This app is private.</p>
+              <p className="muted">
+                Signed in as {user.email ?? user.uid}. To use this account, set its UID with <code>npm run configure -- --owner {user.uid}</code> and redeploy the rules.
+              </p>
+            </div>
+          </div>
+        ) : tab === 'list' ? (
+          <Watchlist onDiscover={() => go('discover', true)} />
+        ) : (
+          <Discover focusSignal={focusSearch} />
+        )}
+      </main>
+
+      <nav className="bottom-nav" aria-label="Main">
+        <button className={tab === 'list' ? 'is-on' : ''} onClick={() => go('list')}>
+          <ListIcon />
+          <span>Watchlist</span>
+        </button>
+        <button className="fab" onClick={() => go('discover', true)} aria-label="Search movies">
+          <SearchIcon size={22} />
+        </button>
+        <button className={tab === 'discover' ? 'is-on' : ''} onClick={() => go('discover')}>
+          <CompassIcon />
+          <span>Discover</span>
+        </button>
+      </nav>
+
+      <div className="toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast">
+            <span>{t.text}</span>
+            {t.undo && (
+              <button className="link" onClick={t.undo}>
+                Undo
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {settings && <Settings user={user} onClose={() => setSettings(false)} />}
+    </div>
+  );
+}
+
+function SignIn() {
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A failed sign-in redirect comes back to this screen: say why instead of offering the same loop.
+  useEffect(() => {
+    let live = true;
+    void import('./firebase').then(({ redirectError }) => redirectError()).then((m) => live && m && setErr(m));
+    return () => void (live = false);
+  }, []);
+  return (
+    <div className="signin">
+      <div className="signin-posters" aria-hidden>
+        {Array.from({ length: 18 }, (_, i) => (
+          <span key={i} style={{ '--i': i } as CSSProperties} />
+        ))}
+      </div>
+      <div className="signin-card">
+        <span className="brand-mark big" aria-hidden>
+          ▶
+        </span>
+        <h1>Reelist</h1>
+        <p>Your watchlist for Indian and English cinema, sorted by genre and rated before you press play.</p>
+        <button
+          className="btn primary wide"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            try {
+              const { signInWithGoogle } = await import('./firebase');
+              await signInWithGoogle();
+            } catch (e) {
+              const { describeAuthError } = await import('./firebase');
+              setErr(describeAuthError(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? 'Signing in…' : 'Continue with Google'}
+        </button>
+        {err && <p className="error-note">{err}</p>}
+      </div>
+    </div>
   );
 }

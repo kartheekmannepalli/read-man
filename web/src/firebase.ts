@@ -1,11 +1,11 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   GoogleAuthProvider,
-  initializeAuth,
-  browserPopupRedirectResolver,
   indexedDBLocalPersistence,
+  initializeAuth,
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
@@ -18,18 +18,12 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
-import { connectStorageEmulator, getStorage, type FirebaseStorage } from 'firebase/storage';
-import { connectFunctionsEmulator, getFunctions, httpsCallable, type Functions } from 'firebase/functions';
-
-/** Must match REGION in functions/src/index.ts. */
-export const FUNCTIONS_REGION = 'us-west1';
 
 const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
 
 /**
- * Firebase web config for the read-man project. These values are public by
- * design (they identify the project; security rules protect the data), so they
- * live in the repo. VITE_FIREBASE_* env vars override them if set.
+ * Firebase web config for the read-man project. These values are public by design (they identify
+ * the project; security rules protect the data). VITE_FIREBASE_* env vars override them.
  */
 const PROJECT_CONFIG: FirebaseOptions = {
   apiKey: 'AIzaSyCKuYX2Hd1rSCNGe0uBqCuqz7D4QtLrfao',
@@ -40,66 +34,61 @@ const PROJECT_CONFIG: FirebaseOptions = {
   appId: '1:622815477553:web:9ad2ecb48ef4f115fe3a10',
 };
 
-/** Set true after adding the web.app redirect URI (see loadConfig). */
-const SAME_ORIGIN_AUTH = false;
+/** Firebase Hosting serves the sign-in helper (/__/auth/handler) on every one of these hosts. */
+const HOSTING_DOMAINS = new Set(['read-man.web.app', 'read-man.firebaseapp.com']);
+
+/**
+ * Sign in through the app's own domain when it is served from Firebase Hosting. With a different
+ * auth domain the redirect result lives in another site's storage, which Chrome (and so the
+ * installed Android app) partitions away: the app never learns the sign-in finished and shows the
+ * sign-in screen again, a login loop.
+ */
+function authDomain(): string {
+  const host = window.location.host;
+  return HOSTING_DOMAINS.has(host) ? host : PROJECT_CONFIG.authDomain!;
+}
 
 function loadConfig(): FirebaseOptions {
   const env = import.meta.env;
-  const cfg: FirebaseOptions = {
+  return {
     apiKey: env.VITE_FIREBASE_API_KEY || PROJECT_CONFIG.apiKey,
-    authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || PROJECT_CONFIG.authDomain,
+    authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || authDomain(),
     projectId: env.VITE_FIREBASE_PROJECT_ID || PROJECT_CONFIG.projectId,
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || PROJECT_CONFIG.storageBucket,
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || PROJECT_CONFIG.messagingSenderId,
     appId: env.VITE_FIREBASE_APP_ID || PROJECT_CONFIG.appId,
   };
-  // Serving the auth handler from our own origin makes sign-in from the iPhone home-screen app
-  // more reliable (Safari blocks the cross-site storage the firebaseapp.com handler needs). It only
-  // works once https://read-man.web.app/__/auth/handler is an authorized redirect URI on the OAuth
-  // client (Google Cloud console > APIs & Services > Credentials); otherwise Google answers
-  // "redirect_uri_mismatch". Only read-man.firebaseapp.com is authorized by default.
-  if (SAME_ORIGIN_AUTH && location.hostname === 'read-man.web.app') cfg.authDomain = location.host;
-  return cfg;
 }
 
 export interface FirebaseHandles {
   auth: Auth;
   db: Firestore;
-  functions: Functions;
-  storage: FirebaseStorage;
 }
 
-let handles: Promise<FirebaseHandles> | null = null;
+let handles: FirebaseHandles | null = null;
 
-export function firebase(): Promise<FirebaseHandles> {
-  handles ??= Promise.resolve().then(() => {
-    const app = initializeApp(loadConfig());
-    const auth = initializeAuth(app, {
-      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
-    });
-    const db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-    });
-    const functions = getFunctions(app, FUNCTIONS_REGION);
-    const storage = getStorage(app);
-    if (useEmulators) {
-      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      connectFirestoreEmulator(db, '127.0.0.1', 8080);
-      connectFunctionsEmulator(functions, '127.0.0.1', 5001);
-      connectStorageEmulator(storage, '127.0.0.1', 9199);
-    }
-    return { auth, db, functions, storage };
+export function firebase(): FirebaseHandles {
+  if (handles) return handles;
+  const app = initializeApp(loadConfig());
+  const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
   });
+  // The watchlist works offline and opens instantly from the local cache.
+  const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  if (useEmulators) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
+  handles = { auth, db };
   return handles;
 }
 
 const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export async function signInWithGoogle(): Promise<void> {
-  const { auth } = await firebase();
+  const { auth } = firebase();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   if (isStandalone()) return signInWithRedirect(auth, provider);
@@ -115,22 +104,25 @@ export async function signInWithGoogle(): Promise<void> {
   }
 }
 
+/** The outcome of a sign-in redirect that just returned to the app; null when there was none. */
+export async function redirectError(): Promise<string | null> {
+  const { getRedirectResult } = await import('firebase/auth');
+  try {
+    await getRedirectResult(firebase().auth);
+    return null;
+  } catch (e) {
+    return describeAuthError(e);
+  }
+}
+
+export function describeAuthError(e: unknown): string {
+  const code = (e as { code?: string }).code ?? '';
+  if (code === 'auth/unauthorized-domain') return `This address (${window.location.host}) is not allowed to sign in. Add it under Firebase Authentication → Settings → Authorized domains.`;
+  if (code === 'auth/network-request-failed') return 'No connection. Check your network and try again.';
+  if (code === 'auth/web-storage-unsupported') return 'This browser blocks the storage sign-in needs. Allow site data and try again.';
+  return (e as Error).message || 'Sign-in failed.';
+}
+
 export async function signOut(): Promise<void> {
-  const { auth } = await firebase();
-  await fbSignOut(auth);
-}
-
-export interface BuildResult {
-  date: string;
-  feeds: number;
-  failedFeeds: number;
-  candidates: number;
-  picks: number;
-  challenge: number;
-}
-
-export async function buildEditionNow(): Promise<BuildResult> {
-  const { functions } = await firebase();
-  const call = httpsCallable<void, BuildResult>(functions, 'buildEditionNow', { timeout: 300_000 });
-  return (await call()).data;
+  await fbSignOut(firebase().auth);
 }

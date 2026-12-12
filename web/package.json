@@ -1,5 +1,5 @@
 {
-  "name": "morning-read-web",
+  "name": "reelist-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,11 +8,11 @@
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "mock": "VITE_MOCK=true vite"
   },
   "dependencies": {
     "firebase": "^13.4.0",
-    "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -11,3 +11,9 @@ firestore-debug.log*
 ui-debug.log*
 .DS_Store
 coverage/
+functions/.secret.local
+functions/.env.readman-backup
+
+# Local config: owner UID (filled by npm run configure) and old Read Man keys
+functions/.env
+web/.env

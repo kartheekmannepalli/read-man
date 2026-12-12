@@ -1,4 +1,4 @@
-// Bundles src/ (plus /shared and /seed/outlets.json) into lib/index.js.
+// Bundles src/ into lib/index.js.
 // Runtime dependencies stay external and are installed by Cloud Functions from package.json.
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';

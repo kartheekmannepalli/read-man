@@ -1,42 +1,35 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { fileURLToPath } from 'node:url';
+import { mockApi } from './dev/mock-api';
+
+const mock = process.env.VITE_MOCK === 'true';
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      '@shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
-    },
-  },
   server: {
     fs: { allow: ['..'] },
     // With emulators running, /api goes to the functions emulator (Hosting does this in production).
-    proxy: { '/api': { target: 'http://127.0.0.1:5001', rewrite: (p) => `/read-man/us-west1/api${p}` } },
+    proxy: mock ? undefined : { '/api': { target: 'http://127.0.0.1:5001', rewrite: (p) => `/read-man/us-west1/api${p}` } },
   },
   plugins: [
     react(),
+    mock && mockApi(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'icons/icon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Read Man',
-        short_name: 'Read Man',
-        description: 'A short, balanced morning edition of the news.',
+        name: 'Reelist — movie watchlist',
+        short_name: 'Reelist',
+        description: 'A personal watchlist for Indian and English movies, sorted by genre with IMDb and Rotten Tomatoes scores.',
         id: '/',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        categories: ['news', 'books'],
-        background_color: '#FAFAF7',
-        theme_color: '#FAFAF7',
-        // Android/Chrome: "Share → Read Man" opens /share?url=…&text=…
-        share_target: {
-          action: '/share',
-          method: 'GET',
-          params: { title: 'title', text: 'text', url: 'url' },
-        },
+        categories: ['entertainment', 'lifestyle'],
+        background_color: '#0B0B10',
+        theme_color: '#0B0B10',
+        shortcuts: [{ name: 'Search movies', url: '/discover', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] }],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -45,12 +38,11 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      // Custom worker in src/sw.ts: precache + fonts + push notifications.
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
