@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from 'react';
-import type { MovieSummary, WatchItem } from '../types';
+import { titleKey, type MovieSummary, type WatchItem } from '../types';
 import { img } from '../api';
 import { languageName } from '../languages';
 import { useListTarget, useWatchlist } from '../watchlist';
-import { CheckIcon, EyeIcon, PlusIcon, StarIcon } from './Icons';
+import { CheckIcon, EyeIcon, PlayIcon, PlusIcon, StarIcon } from './Icons';
 
 export function PosterImage({ path, title, size = 'w342' }: { path: string | null; title: string; size?: 'w185' | 'w342' | 'w500' }) {
   const [loaded, setLoaded] = useState(false);
@@ -33,9 +33,9 @@ export function PosterImage({ path, title, size = 'w342' }: { path: string | nul
 
 /** A poster tile for a search result or a saved movie. */
 export function MovieCard({ movie, style, note }: { movie: MovieSummary | WatchItem; style?: CSSProperties; note?: string }) {
-  const { byId, add, open, toggleWatched } = useWatchlist();
+  const { find, add, open, toggleWatched } = useWatchlist();
   const target = useListTarget();
-  const saved = byId.get(movie.id);
+  const saved = find(movie);
   const lang = languageName(movie.language);
   return (
     <article className="card" style={style}>
@@ -48,9 +48,16 @@ export function MovieCard({ movie, style, note }: { movie: MovieSummary | WatchI
             </span>
           )}
           {lang && <span className="badge badge-lang">{lang}</span>}
-          {saved?.ratings && saved.ratings.verdict !== 'unknown' && (
+          {movie.media === 'tv' && <span className="badge badge-series">Series</span>}
+          {/* Once I've started or finished it, the verdict matters less than my status (and they'd collide on narrow cards). */}
+          {saved?.status === 'want' && saved.ratings && saved.ratings.verdict !== 'unknown' && (
             <span className={`verdict-pill v-${saved.ratings.verdict}`} title={saved.ratings.verdictLabel}>
               {saved.ratings.verdictLabel}
+            </span>
+          )}
+          {saved?.status === 'watching' && (
+            <span className="watched-mark is-watching">
+              <PlayIcon size={11} /> Watching
             </span>
           )}
           {saved?.status === 'watched' && (
@@ -83,7 +90,7 @@ export function MovieCard({ movie, style, note }: { movie: MovieSummary | WatchI
         title={saved ? (saved.status === 'watched' ? 'Watched' : 'In watchlist — tap to mark watched') : target === 'kids' ? 'Add to Kids list' : 'Add to watchlist'}
         onClick={(e) => {
           e.stopPropagation();
-          if (saved) toggleWatched(movie.id);
+          if (saved) toggleWatched(titleKey(movie));
           else add(movie as MovieSummary, { list: target });
         }}
       >
@@ -147,7 +154,7 @@ export function Shelf({
         </span>
       </header>
       <div className="shelf-row">
-        {loading ? Array.from({ length: 8 }, (_, i) => <CardSkeleton key={i} />) : movies.map((m) => <MovieCard key={m.id} movie={m} note={noteFor?.(m)} />)}
+        {loading ? Array.from({ length: 8 }, (_, i) => <CardSkeleton key={i} />) : movies.map((m) => <MovieCard key={titleKey(m)} movie={m} note={noteFor?.(m)} />)}
       </div>
     </section>
   );

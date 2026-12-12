@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { MOCK, setTokenSource } from './api';
 import { firestoreStore, localStore, type Store } from './store';
-import type { ListId, MovieSummary, WatchItem } from './types';
+import { titleKey, type ListId, type MovieSummary, type PersonSummary, type WatchItem } from './types';
 import { ListTarget, WatchlistProvider, useWatchlist } from './watchlist';
 import { Discover } from './screens/Discover';
 import { Watchlist } from './screens/Watchlist';
 import { MovieSheet } from './components/MovieSheet';
+import { PersonSheet } from './components/PersonSheet';
 import { Settings } from './components/Settings';
 import { CompassIcon, ListIcon, SearchIcon, SettingsIcon } from './components/Icons';
 
@@ -17,6 +18,10 @@ interface User {
   photo: string | null;
 }
 type Session = { state: 'loading' } | { state: 'signedOut' } | { state: 'ready'; user: User; store: Store };
+
+type Page = { kind: 'title'; movie: MovieSummary | WatchItem; list: ListId } | { kind: 'person'; person: Pick<PersonSummary, 'id' | 'name' | 'profile'> };
+/** Deeper hops replace the top page instead of growing history without end. */
+const MAX_PAGES = 30;
 
 const tabFromPath = (): Tab => (location.pathname.startsWith('/discover') ? 'discover' : 'list');
 
@@ -44,43 +49,58 @@ function useSession(): Session {
 
 export function App() {
   const session = useSession();
-  const [sheet, setSheet] = useState<{ movie: MovieSummary | WatchItem; list: ListId } | null>(null);
-
-  // The movie sheet is a history entry, so Android's back button (and browser back) closes it.
-  const sheetOpen = useRef(false);
-  const open = useCallback((m: MovieSummary | WatchItem, list: ListId = 'mine') => {
-    // Hopping between movies inside the sheet replaces the entry, so one Back always closes it.
-    if (sheetOpen.current) history.replaceState({ ...history.state, sheet: m.id }, '');
-    else history.pushState({ ...history.state, sheet: m.id }, '');
-    sheetOpen.current = true;
-    setSheet({ movie: m, list });
+  // Open pages (a movie or series, or a person), newest last. Each is a history entry, so Android's
+  // back button (and browser back) returns to the previous page: from a movie to the actor you came from.
+  const [stack, setStack] = useState<Page[]>([]);
+  const depth = useRef(0);
+  const push = useCallback((page: Page) => {
+    if (depth.current >= MAX_PAGES) {
+      history.replaceState({ ...history.state, sheet: depth.current }, '');
+      setStack((s) => [...s.slice(0, -1), page]);
+      return;
+    }
+    depth.current += 1;
+    history.pushState({ ...history.state, sheet: depth.current }, '');
+    setStack((s) => [...s.slice(0, depth.current - 1), page]);
   }, []);
-  const close = useCallback(() => {
-    if (history.state?.sheet) history.back();
-    else (sheetOpen.current = false), setSheet(null);
+  const open = useCallback((m: MovieSummary | WatchItem, list: ListId = 'mine') => push({ kind: 'title', movie: m, list }), [push]);
+  const openPerson = useCallback((p: Pick<PersonSummary, 'id' | 'name' | 'profile'>) => push({ kind: 'person', person: p }), [push]);
+  /** Back one page. */
+  const back = useCallback(() => {
+    if (depth.current > 0 && history.state?.sheet) history.back();
+    else (depth.current = 0), setStack([]);
+  }, []);
+  /** Close every page at once. */
+  const closeAll = useCallback(() => {
+    if (depth.current > 0 && history.state?.sheet) history.go(-depth.current);
+    else (depth.current = 0), setStack([]);
   }, []);
   useEffect(() => {
-    // history.state survives reloads; a fresh page never starts with the sheet open.
+    // history.state survives reloads; a fresh page never starts with a sheet open.
     if (history.state?.sheet) history.replaceState({ ...history.state, sheet: undefined }, '');
     const on = (e: PopStateEvent) => {
-      if (!e.state?.sheet) (sheetOpen.current = false), setSheet(null);
+      const d = typeof e.state?.sheet === 'number' ? e.state.sheet : 0;
+      depth.current = d;
+      setStack((s) => s.slice(0, d));
     };
     window.addEventListener('popstate', on);
     return () => window.removeEventListener('popstate', on);
   }, []);
+  const top = stack[stack.length - 1];
 
   if (session.state === 'loading') return <div className="boot" aria-busy />;
   if (session.state === 'signedOut') return <SignIn />;
 
   return (
-    <WatchlistProvider store={session.store} onOpen={open}>
+    <WatchlistProvider store={session.store} onOpen={open} onOpenPerson={openPerson}>
       <Shell user={session.user} />
-      {sheet && (
+      {top?.kind === 'title' && (
         // Adds from the sheet go to the list it was opened from.
-        <ListTarget value={sheet.list}>
-          <MovieSheet movie={sheet.movie} onClose={close} />
+        <ListTarget value={top.list}>
+          <MovieSheet key={`${stack.length}:${titleKey(top.movie)}`} movie={top.movie} onBack={back} onClose={closeAll} canGoBack={stack.length > 1} />
         </ListTarget>
       )}
+      {top?.kind === 'person' && <PersonSheet key={`${stack.length}:p${top.person.id}`} person={top.person} onBack={back} onClose={closeAll} canGoBack={stack.length > 1} />}
     </WatchlistProvider>
   );
 }

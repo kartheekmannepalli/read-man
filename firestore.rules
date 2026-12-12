@@ -10,9 +10,9 @@ service cloud.firestore {
 
     match /users/{uid}/watchlist/{movieId} {
       allow read, delete: if isOwner(uid);
-      // Keep documents small and keyed by their TMDB id.
+      // Keep documents small and keyed by their TMDB id: "603" for a movie, "tv-1399" for a series.
       allow create, update: if isOwner(uid)
-        && movieId.matches('^[0-9]{1,10}$')
+        && movieId.matches('^(tv-)?[0-9]{1,10}$')
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 300
         && request.resource.size() <= 60;

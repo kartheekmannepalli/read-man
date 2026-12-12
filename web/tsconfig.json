@@ -27,7 +27,7 @@
     "dev",
     "test",
     "../functions/src/types.ts",
-    "../functions/src/verdict.ts", "../functions/src/foryou.ts"
+    "../functions/src/verdict.ts", "../functions/src/foryou.ts", "../functions/src/genres.ts"
   ],
   "exclude": [
     "src/sw.ts"

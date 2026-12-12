@@ -6,7 +6,8 @@ import { INDIAN_LANGUAGES } from '../languages';
 import { QuickRate } from '../components/QuickRate';
 import { categoryHue } from '../genres';
 import { ALL_LANGUAGES, LANGUAGE_FILTERS, matchesLanguage, type LanguageFilter } from '../languages';
-import { LIST_NAMES, type ListId, type WatchItem, type WatchStatus } from '../types';
+import { LIST_NAMES, titleKey, type ListId, type WatchItem, type WatchStatus } from '../types';
+import type { MediaFilter } from '../api';
 import { ListTarget, useWatchlist } from '../watchlist';
 import { CardSkeleton, MovieCard, Shelf } from '../components/MovieCard';
 import { CompassIcon, StarIcon } from '../components/Icons';
@@ -37,7 +38,8 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
   const [list, setList] = useState<ListId>(savedList);
   const [rating, setRating] = useState(false);
   useEffect(() => localStorage.setItem(LIST_KEY, list), [list]);
-  const items = useMemo(() => all?.filter((i) => i.list === list) ?? null, [all, list]);
+  const [media, setMedia] = useState<MediaFilter>('all');
+  const items = useMemo(() => all?.filter((i) => i.list === list && (media === 'all' || i.media === media)) ?? null, [all, list, media]);
   const listCounts = useMemo(() => ({ mine: (all ?? []).filter((i) => i.list === 'mine').length, kids: (all ?? []).filter((i) => i.list === 'kids').length }), [all]);
   const unrated = useMemo(() => (items ?? []).filter((i) => i.status === 'watched' && i.myRating === null).length, [items]);
   const [status, setStatus] = useState<WatchStatus>('want');
@@ -51,10 +53,12 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
     for (const i of inStatus) c.set(i.category, (c.get(i.category) ?? 0) + 1);
     return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [inStatus]);
-  const totals = useMemo(
-    () => ({ want: (items ?? []).filter((i) => i.status === 'want').length, watched: (items ?? []).filter((i) => i.status === 'watched').length }),
-    [items],
-  );
+  const totals = useMemo(() => {
+    const n = (s: WatchStatus) => (items ?? []).filter((i) => i.status === s).length;
+    return { want: n('want'), watching: n('watching'), watched: n('watched') };
+  }, [items]);
+  // Watching is for series partway through: only shown once something is in it.
+  const statuses: WatchStatus[] = totals.watching > 0 || status === 'watching' ? ['want', 'watching', 'watched'] : ['want', 'watched'];
   const activeCategory = category && counts.some(([c]) => c === category) ? category : null;
 
   if (error) {
@@ -84,13 +88,13 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
         <div>
           <h1>{list === 'kids' ? 'Kids list' : 'Watchlist'}</h1>
           <p className="muted">
-            {items ? `${totals.want} to watch · ${totals.watched} watched` : 'Loading…'}
+            {items ? [`${totals.want} to watch`, totals.watching ? `${totals.watching} watching` : null, `${totals.watched} watched`].filter(Boolean).join(' · ') : 'Loading…'}
           </p>
         </div>
         <div className="segmented" role="tablist" aria-label="Status">
-          {(['want', 'watched'] as const).map((s) => (
+          {statuses.map((s) => (
             <button key={s} role="tab" aria-selected={status === s} className={status === s ? 'is-on' : ''} onClick={() => setStatus(s)}>
-              {s === 'want' ? 'To watch' : 'Watched'}
+              {s === 'want' ? 'To watch' : s === 'watching' ? 'Watching' : 'Watched'}
               <span className="count">{totals[s]}</span>
             </button>
           ))}
@@ -99,6 +103,13 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
 
       <div className="filters">
         <div className="chips" role="tablist" aria-label="Language">
+          <div className="segmented small" role="radiogroup" aria-label="Movies or series">
+            {(['all', 'movie', 'tv'] as const).map((m) => (
+              <button key={m} role="radio" aria-checked={media === m} className={media === m ? 'is-on' : ''} onClick={() => (setMedia(m), setCategory(null))}>
+                {m === 'all' ? 'All' : m === 'movie' ? 'Movies' : 'Series'}
+              </button>
+            ))}
+          </div>
           {LANGUAGE_FILTERS.slice(0, 3).map((f) => (
             <button key={f.key} className={`chip${lang.key === f.key ? ' is-on' : ''}`} onClick={() => setLang(f)} aria-selected={lang.key === f.key} role="tab">
               {f.label}
@@ -166,6 +177,8 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
                 : 'Your watchlist is empty.'
               : status === 'watched'
                 ? `Nothing ${lang.codes.length ? `in ${lang.label} ` : ''}marked watched yet.`
+                : status === 'watching'
+                  ? 'No series in progress. Mark one as Watching from its page.'
                 : `No ${lang.codes.length ? `${lang.label} ` : ''}movies waiting.`}
           </p>
           <button className="btn primary" onClick={onDiscover}>
@@ -193,7 +206,7 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
               sort,
               status,
             ).map((m, i) => (
-              <MovieCard key={m.id} movie={m} style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }} />
+              <MovieCard key={titleKey(m)} movie={m} style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }} />
             ))}
           </div>
         </section>
@@ -222,10 +235,10 @@ export function Watchlist({ onDiscover }: { onDiscover: () => void }) {
 /** Family picks for the Kids list: from the kids' ratings once there are some, otherwise popular family films. */
 function KidsPicks({ onRate }: { onRate: () => void }) {
   const fy = useForYou('kids');
-  const { byId } = useWatchlist();
+  const { byKey } = useWatchlist();
   const fallback = useAsync(() => api.discover({ languages: [...INDIAN_LANGUAGES, 'en'], kids: true }), []);
   const personal = fy.status === 'ok' && fy.picks.length > 0;
-  const movies = personal ? fy.picks : fallback.status === 'ok' ? fallback.value.results.filter((m) => !byId.has(m.id)) : [];
+  const movies = personal ? fy.picks : fallback.status === 'ok' ? fallback.value.results.filter((m) => !byKey.has(titleKey(m))) : [];
   const loading = personal ? false : fy.status === 'loading' || fallback.status === 'loading';
   if (!loading && movies.length === 0) return null;
   return (

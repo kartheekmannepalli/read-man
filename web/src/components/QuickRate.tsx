@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useBackToClose } from '../hooks';
 import { INDIAN_LANGUAGES, languageName } from '../languages';
 import { usePrefs } from '../prefs';
-import { LIST_NAMES, type ListId, type MovieSummary, type Page, type WatchItem } from '../types';
+import { LIST_NAMES, titleKey, type ListId, type MovieSummary, type Page, type WatchItem } from '../types';
 import { useWatchlist } from '../watchlist';
 import { CloseIcon, PlusIcon } from './Icons';
 import { PosterImage } from './MovieCard';
@@ -13,10 +13,11 @@ import { Stars } from './Stars';
 /** Movies I said I haven't seen, so they don't come back. Kept on this device only. */
 const SKIP_KEY = 'reelist-not-seen';
 const MAX_SKIPS = 1000;
-const readSkips = (): number[] => {
+/** Title keys (see titleKey). Older entries are bare movie ids. */
+const readSkips = (): string[] => {
   try {
     const v = JSON.parse(localStorage.getItem(SKIP_KEY) || '[]') as unknown;
-    return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
+    return Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' ? [x] : typeof x === 'number' ? [String(x)] : [])) : [];
   } catch {
     return [];
   }
@@ -30,25 +31,28 @@ function sources(list: ListId, region: string): Source[] {
     return [
       (page) => api.discover({ languages: ['en'], kids: true, sort: 'top_rated', page }),
       (page) => api.discover({ languages: [...INDIAN_LANGUAGES, 'en'], kids: true, page }),
+      (page) => api.discover({ media: 'tv', languages: [...INDIAN_LANGUAGES, 'en'], kids: true, page }),
     ];
   }
   return [
     (page) => api.discover({ languages: INDIAN_LANGUAGES, sort: 'top_rated', page }),
     (page) => api.discover({ languages: ['en'], sort: 'top_rated', page }),
+    (page) => api.discover({ media: 'tv', languages: INDIAN_LANGUAGES, sort: 'top_rated', page }),
     (page) => api.discover({ languages: INDIAN_LANGUAGES, page }),
-    (page) => api.list('trending', region, page),
+    (page) => api.discover({ media: 'tv', languages: ['en'], sort: 'top_rated', page }),
+    (page) => api.list('trending', region, page, 'all'),
   ];
 }
 
 export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void }) {
-  const { items, byId, rate, add } = useWatchlist();
+  const { items, byKey, rate, add } = useWatchlist();
   const { region } = usePrefs();
   useBackToClose('quickrate', true, onClose);
 
   // My watched-but-unrated movies come first, then popular titles to fill in.
   const [unrated] = useState<WatchItem[]>(() => (items ?? []).filter((i) => i.list === list && i.status === 'watched' && i.myRating === null));
   const [fetched, setFetched] = useState<MovieSummary[]>([]);
-  const [done, setDone] = useState<Set<number>>(() => new Set(readSkips()));
+  const [done, setDone] = useState<Set<string>>(() => new Set(readSkips()));
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [exhausted, setExhausted] = useState(false);
@@ -58,14 +62,15 @@ export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void
   const srcs = useMemo(() => sources(list, region), [list, region]);
 
   const queue = useMemo(() => {
-    const seen = new Set<number>();
+    const seen = new Set<string>();
     return [...unrated, ...fetched].filter((m) => {
-      if (seen.has(m.id) || done.has(m.id)) return false;
-      seen.add(m.id);
+      const k = titleKey(m);
+      if (seen.has(k) || done.has(k)) return false;
+      seen.add(k);
       // Fetched titles already saved are either rated or on the to-watch list: not "have you seen it?" material.
-      return unrated.includes(m as WatchItem) || !byId.has(m.id);
+      return unrated.includes(m as WatchItem) || !byKey.has(k);
     });
-  }, [unrated, fetched, done, byId]);
+  }, [unrated, fetched, done, byKey]);
   const current = queue[0];
 
   // Keep a few titles ready: fetch the next page round-robin across sources.
@@ -89,11 +94,11 @@ export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void
     if (queue.length < 4) fill();
   }, [queue.length, fill]);
 
-  const next = (id: number) => setDone((d) => new Set(d).add(id));
-  const notSeen = (id: number) => {
-    const skips = [...readSkips().filter((x) => x !== id), id].slice(-MAX_SKIPS);
+  const next = (key: string) => setDone((d) => new Set(d).add(key));
+  const notSeen = (key: string) => {
+    const skips = [...readSkips().filter((x) => x !== key), key].slice(-MAX_SKIPS);
     localStorage.setItem(SKIP_KEY, JSON.stringify(skips));
-    next(id);
+    next(key);
   };
 
   useEffect(() => {
@@ -101,7 +106,7 @@ export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void
       if (e.key === 'Escape') onClose();
       if (!current || flash !== null) return;
       if (/^[1-5]$/.test(e.key)) onRate(Number(e.key));
-      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') notSeen(current.id);
+      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') notSeen(titleKey(current));
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -113,8 +118,8 @@ export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void
     setCount((n) => n + 1);
     // Let the stars light up before the next title slides in.
     setFlash(stars);
-    const id = current.id;
-    setTimeout(() => (setFlash(null), next(id)), 280);
+    const key = titleKey(current);
+    setTimeout(() => (setFlash(null), next(key)), 280);
   }
 
   const lang = current ? languageName(current.language) : '';
@@ -135,23 +140,23 @@ export function QuickRate({ list, onClose }: { list: ListId; onClose: () => void
         </header>
 
         {current ? (
-          <div className="quickrate-card" key={current.id}>
+          <div className="quickrate-card" key={titleKey(current)}>
             <div className="quickrate-poster">
               <PosterImage path={current.poster} title={current.title} size="w500" />
             </div>
             <h3>{current.title}</h3>
-            <p className="muted">{[current.year, lang].filter(Boolean).join(' · ')}</p>
+            <p className="muted">{[current.media === 'tv' ? 'Series' : null, current.year, lang].filter(Boolean).join(' · ')}</p>
             <Stars value={flash} onChange={onRate} size={34} />
             <div className="quickrate-actions">
-              <button className="btn ghost" onClick={() => notSeen(current.id)}>
+              <button className="btn ghost" onClick={() => notSeen(titleKey(current))}>
                 Haven't seen it
               </button>
-              {!byId.has(current.id) && (
+              {!byKey.has(titleKey(current)) && (
                 <button
                   className="btn ghost"
                   onClick={() => {
                     add(current as MovieSummary, { list });
-                    next(current.id);
+                    next(titleKey(current));
                   }}
                 >
                   <PlusIcon size={16} /> Want to watch

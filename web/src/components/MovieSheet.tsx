@@ -4,35 +4,74 @@ import { useAsync } from '../hooks';
 import { categoryHue, defaultCategory, GENRES, genreNames } from '../genres';
 import { languageName } from '../languages';
 import { usePrefs, REGIONS } from '../prefs';
-import { LIST_NAMES, toSavedRatings, type ListId, type MovieDetail, type MovieSummary, type Ratings, type WatchItem } from '../types';
+import {
+  LIST_NAMES,
+  titleKey,
+  toSavedRatings,
+  type ListId,
+  type MovieDetail,
+  type MovieSummary,
+  type Ratings,
+  type SeriesInfo,
+  type WatchItem,
+  type WatchStatus,
+} from '../types';
 import { useListTarget, useWatchlist } from '../watchlist';
 import { offerLabel, offers, watchLink } from '../watch';
 import { Stars } from './Stars';
 import { MovieCard, PosterImage } from './MovieCard';
-import { CheckIcon, CloseIcon, ExternalIcon, EyeIcon, PlayIcon, PlusIcon, TrashIcon } from './Icons';
+import { BackIcon, CheckIcon, CloseIcon, ExternalIcon, EyeIcon, PlayIcon, PlusIcon, TrashIcon } from './Icons';
 
-export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem; onClose: () => void }) {
-  const { region } = usePrefs();
-  const { byId, add, remove, update, toggleWatched, rate, moveTo, categories } = useWatchlist();
-  const target = useListTarget();
-  const saved = byId.get(movie.id);
-  const list: ListId = saved?.list ?? target;
-  const other: ListId = list === 'kids' ? 'mine' : 'kids';
-  const detail = useAsync(() => api.movie(movie.id, region), [movie.id, region]);
-  const d = detail.status === 'ok' ? detail.value : null;
-  const panel = useRef<HTMLDivElement>(null);
+export interface SheetNav {
+  /** Back one page (Android back, Escape, the arrow). */
+  onBack: () => void;
+  /** Close every open page. */
+  onClose: () => void;
+  canGoBack: boolean;
+}
 
-  // Scroll back to the top when hopping to a recommendation.
+/** The close (and, when there's a page underneath, back) buttons shared by movie and person pages. */
+export function SheetButtons({ onBack, onClose, canGoBack }: SheetNav) {
+  return (
+    <>
+      {canGoBack && (
+        <button className="icon-btn sheet-back" onClick={onBack} aria-label="Back">
+          <BackIcon />
+        </button>
+      )}
+      <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close">
+        <CloseIcon />
+      </button>
+    </>
+  );
+}
+
+/** Escape goes back a page; the page behind the sheet doesn't scroll. */
+export function useSheetKeys(onBack: () => void) {
   useEffect(() => {
-    panel.current?.scrollTo({ top: 0 });
-  }, [movie.id]);
-
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const on = (e: KeyboardEvent) => e.key === 'Escape' && onBack();
     window.addEventListener('keydown', on);
     document.body.classList.add('no-scroll');
     return () => (window.removeEventListener('keydown', on), document.body.classList.remove('no-scroll'));
-  }, [onClose]);
+  }, [onBack]);
+}
+
+const STATUS_LABEL: Record<WatchStatus, string> = { want: 'To watch', watching: 'Watching', watched: 'Watched' };
+
+export function MovieSheet({ movie, onBack, onClose, canGoBack }: { movie: MovieSummary | WatchItem } & SheetNav) {
+  const { region } = usePrefs();
+  const { find, add, remove, update, toggleWatched, setStatus, rate, moveTo, categories, openPerson } = useWatchlist();
+  const target = useListTarget();
+  const saved = find(movie);
+  const key = titleKey(movie);
+  const tv = movie.media === 'tv';
+  const list: ListId = saved?.list ?? target;
+  const other: ListId = list === 'kids' ? 'mine' : 'kids';
+  const detail = useAsync(() => api.title(movie.media, movie.id, region), [movie.media, movie.id, region]);
+  const d = detail.status === 'ok' ? detail.value : null;
+  const panel = useRef<HTMLDivElement>(null);
+
+  useSheetKeys(onBack);
 
   // Keep the scores on a saved movie fresh: refresh them whenever it's opened and they've changed.
   useEffect(() => {
@@ -48,21 +87,18 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
     ) {
       // OMDb being down shouldn't wipe scores we already have.
       if (d.ratings.unavailable && cur) return;
-      update(saved.id, { ratings: next, language: d.language || saved.language });
+      update(key, { ratings: next, language: d.language || saved.language });
     }
-  }, [d, saved, update]);
+  }, [d, saved, update, key]);
 
   const genres = d?.genres.map((g) => GENRES[g.id] ?? g.name) ?? genreNames(movie.genreIds);
   const lang = languageName(d?.language ?? movie.language);
-  const year = d?.year ?? movie.year;
   const backdrop = img(d?.backdrop ?? movie.backdrop, 'w1280');
 
   return (
     <div className="sheet-layer" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={movie.title} ref={panel} onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close">
-          <CloseIcon />
-        </button>
+        <SheetButtons onBack={onBack} onClose={onClose} canGoBack={canGoBack} />
         <div className={`hero${backdrop ? '' : ' is-empty'}`}>
           {backdrop && <img className="hero-img" src={backdrop} alt="" />}
           <div className="hero-fade" />
@@ -75,10 +111,21 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
             </div>
             <div className="sheet-title">
               <h1>{d?.title ?? movie.title}</h1>
-              <p className="facts">
-                {[year, d?.runtime ? `${Math.floor(d.runtime / 60)}h ${d.runtime % 60}m` : null, d?.certification, lang].filter(Boolean).join(' · ')}
-              </p>
-              {d?.directors.length ? <p className="muted">Directed by {d.directors.join(', ')}</p> : null}
+              <p className="facts">{facts(d, movie, lang || null).join(' · ')}</p>
+              {d?.series && <SeriesStatus s={d.series} />}
+              {d?.directors.length ? (
+                <p className="muted crew-line">
+                  {tv ? 'Created by ' : 'Directed by '}
+                  {d.directors.map((p, i) => (
+                    <span key={p.id}>
+                      {i > 0 && ', '}
+                      <button className="link-plain" onClick={() => openPerson({ id: p.id, name: p.name, profile: null })}>
+                        {p.name}
+                      </button>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
               <div className="genre-tags">
                 {genres.map((g) => (
                   <span key={g} className="tag" style={{ '--hue': categoryHue(g) } as CSSProperties}>
@@ -94,14 +141,24 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
           <div className="actions">
             {saved ? (
               <>
-                <button className={`btn ${saved.status === 'watched' ? 'is-watched' : 'primary'}`} onClick={() => toggleWatched(saved.id)}>
-                  {saved.status === 'watched' ? <CheckIcon size={18} /> : <EyeIcon size={18} />}
-                  {saved.status === 'watched' ? 'Watched' : 'Mark watched'}
-                </button>
-                <button className="btn ghost" onClick={() => moveTo(saved.id, other)}>
+                {tv ? (
+                  <div className="segmented status-pick" role="radiogroup" aria-label="Status">
+                    {(['want', 'watching', 'watched'] as const).map((st) => (
+                      <button key={st} role="radio" aria-checked={saved.status === st} className={saved.status === st ? 'is-on' : ''} onClick={() => setStatus(key, st)}>
+                        {STATUS_LABEL[st]}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button className={`btn ${saved.status === 'watched' ? 'is-watched' : 'primary'}`} onClick={() => toggleWatched(key)}>
+                    {saved.status === 'watched' ? <CheckIcon size={18} /> : <EyeIcon size={18} />}
+                    {saved.status === 'watched' ? 'Watched' : 'Mark watched'}
+                  </button>
+                )}
+                <button className="btn ghost" onClick={() => moveTo(key, other)}>
                   Move to {LIST_NAMES[other]}
                 </button>
-                <button className="btn ghost" onClick={() => (remove(saved.id), onClose())} aria-label="Remove from watchlist">
+                <button className="btn ghost" onClick={() => remove(key)} aria-label="Remove from watchlist">
                   <TrashIcon size={18} />
                   Remove
                 </button>
@@ -143,7 +200,7 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
                 suggested={defaultCategory(d?.genreIds ?? movie.genreIds)}
                 genres={genres}
                 existing={categories}
-                onChange={(category) => update(saved.id, { category })}
+                onChange={(category) => update(key, { category })}
               />
             </div>
           )}
@@ -158,11 +215,11 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
               <h3>Cast</h3>
               <div className="cast-row">
                 {d.cast.map((c) => (
-                  <div key={c.id} className="cast">
+                  <button key={c.id} className="cast" onClick={() => openPerson({ id: c.id, name: c.name, profile: c.profile })} aria-label={`${c.name}, see their ${'movies and series'}`}>
                     <div className="cast-photo">{c.profile ? <img src={img(c.profile, 'w185')} alt="" loading="lazy" /> : <span>{c.name[0]}</span>}</div>
                     <span className="cast-name">{c.name}</span>
                     <span className="cast-role">{c.character}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </section>
@@ -173,7 +230,7 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
               <h3>If you like this</h3>
               <div className="shelf-row">
                 {d.recommendations.map((m) => (
-                  <MovieCard key={m.id} movie={m} />
+                  <MovieCard key={titleKey(m)} movie={m} />
                 ))}
               </div>
             </section>
@@ -185,13 +242,53 @@ export function MovieSheet({ movie, onClose }: { movie: MovieSummary | WatchItem
                 IMDb page <ExternalIcon size={12} />
               </a>
             )}
-            <a href={`https://www.themoviedb.org/movie/${movie.id}`} target="_blank" rel="noreferrer">
+            <a href={`https://www.themoviedb.org/${movie.media}/${movie.id}`} target="_blank" rel="noreferrer">
               TMDB page <ExternalIcon size={12} />
             </a>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+const fmtRuntime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+
+function facts(d: MovieDetail | null, movie: MovieSummary | WatchItem, lang: string | null): string[] {
+  const year = d?.year ?? movie.year;
+  const s = d?.series;
+  if (s) {
+    const ongoing = s.status === 'Returning Series' || s.status === 'In Production';
+    const years = year ? (ongoing ? `${year}–` : s.lastYear && s.lastYear !== year ? `${year}–${s.lastYear}` : String(year)) : null;
+    return [
+      years,
+      s.seasons ? `${s.seasons} season${s.seasons === 1 ? '' : 's'}` : null,
+      s.episodes ? `${s.episodes} episodes` : null,
+      d.runtime ? `${fmtRuntime(d.runtime)} per episode` : null,
+      d.certification,
+      lang,
+    ].filter((x): x is string => !!x);
+  }
+  return [year ? String(year) : null, d?.runtime ? fmtRuntime(d.runtime) : null, d?.certification ?? null, lang].filter((x): x is string => !!x);
+}
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** "Ended", or "Returning · S2 E5 on 12 Jan 2027", plus the networks it's on. */
+function SeriesStatus({ s }: { s: SeriesInfo }) {
+  const next = s.nextEpisode;
+  const label =
+    next !== null
+      ? `Next: S${next.season} E${next.episode} on ${dateFmt.format(new Date(`${next.date}T12:00:00`))}`
+      : s.status === 'Returning Series'
+        ? 'Returning series'
+        : s.status;
+  if (!label && !s.networks.length) return null;
+  return (
+    <p className="series-status">
+      {label && <span className={next || s.status === 'Returning Series' ? 'is-live' : ''}>{label}</span>}
+      {s.networks.length > 0 && <span className="muted"> · {s.networks.join(', ')}</span>}
+    </p>
   );
 }
 

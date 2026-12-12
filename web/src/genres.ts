@@ -19,6 +19,11 @@ export const GENRES: Record<number, string> = {
   53: 'Thriller',
   10752: 'War',
   37: 'Western',
+  // Series-only genres (other series genres are filed under their movie equivalents).
+  10763: 'News',
+  10764: 'Reality',
+  10766: 'Soap',
+  10767: 'Talk',
 };
 
 /** Genre ids in alphabetical order of their names. */

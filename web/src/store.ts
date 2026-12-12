@@ -1,12 +1,13 @@
 // The watchlist. Firestore in the real app; localStorage in mock/dev mode.
-import type { ListId, MovieSummary, SavedRatings, WatchItem, WatchStatus } from './types';
+import { parseTitleKey, titleKey, type ListId, type MovieSummary, type SavedRatings, type WatchItem, type WatchStatus } from './types';
 import { defaultCategory } from './genres';
 
 export interface Store {
   subscribe(onItems: (items: WatchItem[]) => void, onError: (e: Error) => void): () => void;
   put(item: WatchItem): Promise<void>;
-  update(id: number, patch: Partial<Omit<WatchItem, 'id'>>): Promise<void>;
-  remove(id: number): Promise<void>;
+  /** key is the item's titleKey. */
+  update(key: string, patch: Partial<Omit<WatchItem, 'id' | 'media'>>): Promise<void>;
+  remove(key: string): Promise<void>;
 }
 
 export interface NewItemOptions {
@@ -21,6 +22,7 @@ export function newItem(m: MovieSummary, o: NewItemOptions = {}): WatchItem {
   const now = Date.now();
   const status = o.status ?? 'want';
   return {
+    media: m.media,
     id: m.id,
     title: m.title,
     year: m.year,
@@ -41,15 +43,15 @@ export function newItem(m: MovieSummary, o: NewItemOptions = {}): WatchItem {
   };
 }
 
-/** Accepts documents written by older versions or by hand without crashing the list. */
-export function parseItem(id: string, raw: Record<string, unknown>): WatchItem | null {
-  const n = Number(id);
-  if (!Number.isInteger(n) || typeof raw.title !== 'string') return null;
+/** Accepts documents written by older versions or by hand without crashing the list. The document id is the titleKey. */
+export function parseItem(key: string, raw: Record<string, unknown>): WatchItem | null {
+  const t = parseTitleKey(key);
+  if (!t || typeof raw.title !== 'string') return null;
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
   const genreIds = Array.isArray(raw.genreIds) ? raw.genreIds.filter((g): g is number => typeof g === 'number') : [];
   return {
-    id: n,
+    ...t,
     title: raw.title,
     year: num(raw.year),
     poster: str(raw.poster),
@@ -61,7 +63,7 @@ export function parseItem(id: string, raw: Record<string, unknown>): WatchItem |
     // Saved before there were two lists: those are mine.
     list: raw.list === 'kids' ? 'kids' : 'mine',
     category: str(raw.category) ?? defaultCategory(genreIds),
-    status: raw.status === 'watched' ? 'watched' : 'want',
+    status: raw.status === 'watched' || raw.status === 'watching' ? raw.status : 'want',
     addedAt: num(raw.addedAt) ?? 0,
     watchedAt: num(raw.watchedAt),
     ratings: parseRatings(raw.ratings),
@@ -103,9 +105,9 @@ export async function firestoreStore(uid: string): Promise<Store> {
       );
     },
     // Writes resolve when the server acknowledges; the snapshot updates locally right away.
-    put: (item) => setDoc(doc(col, String(item.id)), item),
-    update: (id, patch) => updateDoc(doc(col, String(id)), patch),
-    remove: (id) => deleteDoc(doc(col, String(id))),
+    put: (item) => setDoc(doc(col, titleKey(item)), item),
+    update: (key, patch) => updateDoc(doc(col, key), patch),
+    remove: (key) => deleteDoc(doc(col, key)),
   };
 }
 
@@ -114,7 +116,9 @@ export function localStore(key = 'reelist-mock-watchlist'): Store {
   const read = (): WatchItem[] => {
     try {
       const raw = JSON.parse(localStorage.getItem(key) || '[]') as Record<string, unknown>[];
-      return raw.map((r) => parseItem(String(r.id), r)).filter((x): x is WatchItem => x !== null);
+      return raw
+        .map((r) => parseItem(titleKey({ media: r.media === 'tv' ? 'tv' : 'movie', id: Number(r.id) }), r))
+        .filter((x): x is WatchItem => x !== null);
     } catch {
       return [];
     }
@@ -130,13 +134,13 @@ export function localStore(key = 'reelist-mock-watchlist'): Store {
       return () => listeners.delete(onItems);
     },
     async put(item) {
-      write([...read().filter((i) => i.id !== item.id), item]);
+      write([...read().filter((i) => titleKey(i) !== titleKey(item)), item]);
     },
-    async update(id, patch) {
-      write(read().map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    async update(key, patch) {
+      write(read().map((i) => (titleKey(i) === key ? { ...i, ...patch } : i)));
     },
-    async remove(id) {
-      write(read().filter((i) => i.id !== id));
+    async remove(key) {
+      write(read().filter((i) => titleKey(i) !== key));
     },
   };
 }

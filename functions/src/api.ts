@@ -4,7 +4,8 @@ import type { Response } from 'express';
 import { TmdbError, type Tmdb } from './tmdb';
 import type { Omdb } from './verdict';
 import { parseSeeds, parseTaste, rankPicks } from './foryou';
-import { DISCOVER_SORTS, LIST_KINDS, type DiscoverSort, type ListKind } from './types';
+import { titleKey } from './types';
+import { DISCOVER_SORTS, LIST_KINDS, MEDIA_TYPES, type DiscoverSort, type ListKind, type MediaType } from './types';
 
 export interface ApiDeps {
   tmdb: Tmdb;
@@ -51,8 +52,15 @@ function region(v: unknown): string {
   return v.toUpperCase();
 }
 
+function media(v: unknown, { all, fallback }: { all: boolean; fallback: MediaType | 'all' }): MediaType | 'all' {
+  if (v === undefined || v === '') return fallback;
+  if (v === 'all' && all) return 'all';
+  if (typeof v === 'string' && (MEDIA_TYPES as readonly string[]).includes(v)) return v as MediaType;
+  throw new HttpError(400, all ? 'media must be movie, tv or all.' : 'media must be movie or tv.');
+}
+
 /** Seconds the browser may reuse a response. */
-const MAX_AGE = { search: 600, list: 3600, movie: 3600 };
+const MAX_AGE = { search: 600, list: 3600, movie: 3600, person: 86400 };
 
 export async function handleApi(req: Request, res: Response, deps: ApiDeps): Promise<void> {
   try {
@@ -72,12 +80,14 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps): Pro
       if (!query) throw new HttpError(400, 'Missing search text.');
       if (query.length > 200) throw new HttpError(400, 'Search text is too long.');
       const year = q.year === undefined || q.year === '' ? undefined : intParam(q.year, { min: 1870, max: 2200 });
-      body = await deps.tmdb.search(query, page(), year);
+      body = await deps.tmdb.search(query, page(), media(q.media, { all: true, fallback: 'all' }), year);
       maxAge = MAX_AGE.search;
     } else if ((m = /^\/list\/([a-z_]+)$/.exec(path))) {
       const kind = m[1] as ListKind;
       if (!LIST_KINDS.includes(kind)) throw new HttpError(404, 'Unknown list.');
-      body = await deps.tmdb.list(kind, page(), region(q.region));
+      const md = media(q.media, { all: true, fallback: 'movie' });
+      if (md === 'all' && kind !== 'trending') throw new HttpError(400, 'Only trending mixes movies and series.');
+      body = await deps.tmdb.list(kind, page(), region(q.region), md);
       maxAge = MAX_AGE.list;
     } else if (path === '/discover') {
       const languages = typeof q.lang === 'string' && q.lang ? q.lang.split(',') : [];
@@ -85,23 +95,27 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps): Pro
       const sort = (q.sort ?? 'popular') as DiscoverSort;
       if (!DISCOVER_SORTS.includes(sort)) throw new HttpError(400, 'Unknown sort.');
       const genre = q.genre === undefined || q.genre === '' ? undefined : intParam(q.genre, { min: 1, max: 1e9 });
-      body = await deps.tmdb.discover({ languages, genre, sort, page: page(), kids: q.kids === '1' });
+      const md = media(q.media, { all: false, fallback: 'movie' }) as MediaType;
+      body = await deps.tmdb.discover({ media: md, languages, genre, sort, page: page(), kids: q.kids === '1' });
       maxAge = MAX_AGE.list;
     } else if (path === '/foryou') {
       const seeds = parseSeeds(typeof q.seeds === 'string' ? q.seeds : '');
       const taste = parseTaste(typeof q.taste === 'string' ? q.taste : '');
-      if (!seeds) throw new HttpError(400, 'seeds must be up to 12 id:stars pairs.');
+      if (!seeds) throw new HttpError(400, 'seeds must be up to 12 key:stars pairs.');
       if (!taste) throw new HttpError(400, 'taste must be up to 40 feature:weight pairs.');
       // One seed failing (say, a title TMDB removed) shouldn't sink the rest.
-      const lists = await Promise.allSettled(seeds.map((s) => deps.tmdb.recommendations(s.id)));
-      const ok = lists.flatMap((r, i) => (r.status === 'fulfilled' ? [[seeds[i].id, r.value] as const] : []));
+      const lists = await Promise.allSettled(seeds.map((s) => deps.tmdb.recommendations(s.media, s.id)));
+      const ok = lists.flatMap((r, i) => (r.status === 'fulfilled' ? [[titleKey(seeds[i]), r.value] as const] : []));
       if (seeds.length && !ok.length) throw (lists[0] as PromiseRejectedResult).reason;
       body = { results: rankPicks(seeds, new Map(ok), taste, { kids: q.kids === '1' }) };
       maxAge = MAX_AGE.list;
-    } else if ((m = /^\/movie\/(\d+)$/.exec(path))) {
-      const movie = await deps.tmdb.movie(intParam(m[1], { min: 1, max: 1e9 }), region(q.region));
-      body = { ...movie, ratings: await deps.omdb.ratings(movie.imdbId, movie) };
+    } else if ((m = /^\/(movie|tv)\/(\d+)$/.exec(path))) {
+      const title = await deps.tmdb.title(m[1] as MediaType, intParam(m[2], { min: 1, max: 1e9 }), region(q.region));
+      body = { ...title, ratings: await deps.omdb.ratings(title.imdbId, title) };
       maxAge = MAX_AGE.movie;
+    } else if ((m = /^\/person\/(\d+)$/.exec(path))) {
+      body = await deps.tmdb.person(intParam(m[1], { min: 1, max: 1e9 }));
+      maxAge = MAX_AGE.person;
     } else {
       throw new HttpError(404, 'Not found.');
     }
@@ -114,7 +128,7 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps): Pro
         ? [e.code, e.message]
         : e instanceof TmdbError
           ? e.status === 404
-            ? [404, 'TMDB has no such movie.']
+            ? [404, 'TMDB has no such title or person.']
             : e.status === 401
               ? [502, 'The TMDB token was refused. Check the TMDB_READ_TOKEN secret.']
               : e.status === 429

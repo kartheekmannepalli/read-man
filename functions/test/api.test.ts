@@ -57,7 +57,7 @@ function call(path: string, query: Record<string, string>, opts: { auth?: string
 
 describe('api', () => {
   it('searches and trims results', async () => {
-    const r = await call('/api/search', { q: 'heat', page: '2' }, {
+    const r = await call('/api/search', { q: 'heat', page: '2', media: 'movie' }, {
       routes: {
         '/search/movie': {
           page: 2,
@@ -74,8 +74,9 @@ describe('api', () => {
       totalPages: 500,
       totalResults: 3,
       results: [
-        { id: 949, title: 'Heat', year: 1995, releaseDate: '1995-12-15', overview: '', poster: '/p.jpg', backdrop: null, genreIds: [28, 80], language: '', rating: 7.9, votes: 7000 },
+        { media: 'movie', id: 949, title: 'Heat', year: 1995, releaseDate: '1995-12-15', overview: '', poster: '/p.jpg', backdrop: null, genreIds: [28, 80], language: '', rating: 7.9, votes: 7000 },
       ],
+      people: [],
     });
     const url = new URL(r.calls[0]);
     expect(url.searchParams.get('query')).toBe('heat');
@@ -97,6 +98,10 @@ describe('api', () => {
       ['/api/movie/1', { region: 'USA' }],
       ['/api/discover', { lang: 'hindi' }],
       ['/api/discover', { sort: 'random' }],
+      ['/api/discover', { media: 'all' }],
+      ['/api/list/popular', { media: 'all' }],
+      ['/api/search', { q: 'a', media: 'books' }],
+      ['/api/person/x', {}],
     ] as const) {
       const r = await call(path, q);
       expect(r.status, path).toBeGreaterThanOrEqual(400);
@@ -105,7 +110,7 @@ describe('api', () => {
   });
 
   it('maps TMDB failures to clear errors', async () => {
-    const r = await call('/api/search', { q: 'x' }, { routes: { '/search/movie': {} }, status: 401 });
+    const r = await call('/api/search', { q: 'x' }, { routes: { '/search/multi': {} }, status: 401 });
     expect(r.status).toBe(502);
     expect(r.headers['Cache-Control']).toBe('no-store');
     expect((r.body as { error: string }).error).toMatch(/TMDB_READ_TOKEN/);
@@ -151,12 +156,13 @@ describe('toDetail', () => {
             { key: 'off', name: 'Official', site: 'YouTube', type: 'Trailer', official: true },
           ],
         },
-        credits: { cast: [{ id: 2, name: 'B', order: 1 }, { id: 1, name: 'A', order: 0 }], crew: [{ name: 'D', job: 'Director' }, { name: 'W', job: 'Writer' }] },
+        credits: { cast: [{ id: 2, name: 'B', order: 1 }, { id: 1, name: 'A', order: 0 }], crew: [{ id: 5, name: 'D', job: 'Director' }, { id: 6, name: 'W', job: 'Writer' }] },
         release_dates: { results: [{ iso_3166_1: 'US', release_dates: [{ certification: '', type: 1 }, { certification: 'R', type: 3 }] }] },
         'watch/providers': {
           results: { US: { link: 'https://tmdb/x', flatrate: [{ provider_id: 8, provider_name: 'N', logo_path: '/n.png', display_priority: 2 }, { provider_id: 9, provider_name: 'P', display_priority: 1 }] } },
         },
       },
+      'movie',
       'US',
     );
     expect(d.year).toBeNull();
@@ -164,10 +170,125 @@ describe('toDetail', () => {
     expect(d.genreIds).toEqual([18]);
     expect(d.trailer?.key).toBe('off');
     expect(d.certification).toBe('R');
-    expect(d.directors).toEqual(['D']);
+    expect(d.directors).toEqual([{ id: 5, name: 'D' }]);
+    expect(d.series).toBeNull();
     expect(d.cast.map((c) => c.name)).toEqual(['A', 'B']);
     expect(d.providers?.stream.map((p) => p.name)).toEqual(['P', 'N']);
-    expect(toDetail({ id: 1 }, 'IN').providers).toBeNull();
+    expect(toDetail({ id: 1 }, 'movie', 'IN').providers).toBeNull();
+  });
+});
+
+describe('series and people', () => {
+  it('searches movies, series and people together, dropping other results', async () => {
+    const r = await call('/api/search', { q: 'mirzapur' }, {
+      routes: {
+        '/search/multi': {
+          page: 1,
+          total_pages: 1,
+          total_results: 4,
+          results: [
+            { media_type: 'tv', id: 67744, name: 'Mirzapur', first_air_date: '2018-11-16', genre_ids: [10759, 80], original_language: 'hi' },
+            { media_type: 'movie', id: 1, title: 'A film', release_date: '2020-01-01' },
+            { media_type: 'person', id: 9, name: 'Pankaj Tripathi', profile_path: '/p.jpg', known_for_department: 'Acting', known_for: [{ name: 'Mirzapur' }] },
+            { media_type: 'person', id: 10, name: 'No Photo' },
+          ],
+        },
+      },
+    });
+    const body = r.body as { results: { media: string; title: string; year: number; genreIds: number[] }[]; people: { name: string; knownFor: string[] }[] };
+    expect(body.results.map((t) => [t.media, t.title, t.year])).toEqual([
+      ['tv', 'Mirzapur', 2018],
+      ['movie', 'A film', 2020],
+    ]);
+    // Series genres land in the app's one genre space: Action & Adventure files under Action.
+    expect(body.results[0].genreIds).toEqual([28, 80]);
+    expect(body.people).toEqual([{ id: 9, name: 'Pankaj Tripathi', profile: '/p.jpg', department: 'Acting', knownFor: ['Mirzapur'] }]);
+  });
+
+  it('discovers series in TV genres, leaving out soaps and talk shows unless asked', async () => {
+    const page = { page: 1, total_pages: 1, total_results: 0, results: [] };
+    const plain = await call('/api/discover', { media: 'tv', lang: 'hi' }, { routes: { '/discover/tv': page } });
+    expect(new URL(plain.calls[0]).searchParams.get('without_genres')).toBe('10766,10767,10763');
+    const action = await call('/api/discover', { media: 'tv', genre: '28', sort: 'new' }, { routes: { '/discover/tv': page } });
+    const p = new URL(action.calls[0]).searchParams;
+    expect(p.get('with_genres')).toBe('10759');
+    expect(p.get('sort_by')).toBe('first_air_date.desc');
+    expect(p.has('first_air_date.lte')).toBe(true);
+    // Series have no Horror genre: answer empty without asking TMDB.
+    const horror = await call('/api/discover', { media: 'tv', genre: '27' }, { routes: {} });
+    expect(horror.calls).toEqual([]);
+    expect((horror.body as { results: unknown[] }).results).toEqual([]);
+  });
+
+  it('maps a series with creators, seasons and the next episode', async () => {
+    const r = await call('/api/tv/1399', { region: 'IN' }, {
+      routes: {
+        '/tv/1399': {
+          id: 1399,
+          name: 'GoT',
+          first_air_date: '2011-04-17',
+          last_air_date: '2019-05-19',
+          episode_run_time: [60],
+          number_of_seasons: 8,
+          number_of_episodes: 73,
+          status: 'Ended',
+          next_episode_to_air: null,
+          networks: [{ name: 'HBO' }],
+          created_by: [{ id: 7, name: 'D. B. Weiss' }],
+          genres: [{ id: 10765, name: 'Sci-Fi & Fantasy' }],
+          aggregate_credits: { cast: [{ id: 1, name: 'Emilia', roles: [{ character: 'Daenerys' }], order: 0 }] },
+          content_ratings: { results: [{ iso_3166_1: 'IN', rating: 'A' }] },
+          external_ids: { imdb_id: 'tt0944947' },
+        },
+      },
+    });
+    expect(r.status).toBe(200);
+    const d = r.body as Record<string, unknown>;
+    expect(d).toMatchObject({
+      media: 'tv',
+      title: 'GoT',
+      year: 2011,
+      runtime: 60,
+      certification: 'A',
+      imdbId: 'tt0944947',
+      directors: [{ id: 7, name: 'D. B. Weiss' }],
+      cast: [{ id: 1, name: 'Emilia', character: 'Daenerys', profile: null }],
+      genres: [{ id: 878, name: 'Sci-Fi & Fantasy' }],
+      series: { seasons: 8, episodes: 73, status: 'Ended', lastYear: 2019, nextEpisode: null, networks: ['HBO'] },
+    });
+    expect(new URL(r.calls[0]).searchParams.get('append_to_response')).toContain('aggregate_credits');
+  });
+
+  it("merges a person's credits per title, skipping talk-show appearances", async () => {
+    const r = await call('/api/person/5', {}, {
+      routes: {
+        '/person/5': {
+          id: 5,
+          name: 'S. S. Rajamouli',
+          known_for_department: 'Directing',
+          biography: 'Director.',
+          birthday: '1973-10-10',
+          combined_credits: {
+            cast: [
+              { media_type: 'movie', id: 579974, title: 'RRR', character: 'Himself (cameo)', popularity: 40 },
+              { media_type: 'tv', id: 3, name: 'Koffee with Karan', character: 'Self', genre_ids: [10767], popularity: 90 },
+            ],
+            crew: [
+              { media_type: 'movie', id: 579974, title: 'RRR', job: 'Director', department: 'Directing', popularity: 40 },
+              { media_type: 'movie', id: 579974, title: 'RRR', job: 'Writer', department: 'Writing', popularity: 40 },
+              { media_type: 'movie', id: 256040, title: 'Baahubali', job: 'Director', department: 'Directing', popularity: 60 },
+            ],
+          },
+        },
+      },
+    });
+    expect(r.headers['Cache-Control']).toBe('private, max-age=86400');
+    const p = r.body as { birthday: string; credits: { title: string; roles: string[]; departments: string[] }[] };
+    expect(p.birthday).toBe('1973-10-10');
+    expect(p.credits.map((c) => [c.title, c.roles, c.departments])).toEqual([
+      ['Baahubali', ['Director'], ['Directing']],
+      ['RRR', ['as Himself (cameo)', 'Director', 'Writer'], ['Acting', 'Directing', 'Writing']],
+    ]);
   });
 });
 

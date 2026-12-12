@@ -7,7 +7,8 @@ import { Tmdb, type Fetch } from '../src/tmdb';
 import { Omdb } from '../src/verdict';
 import type { MovieSummary } from '../src/types';
 
-const movie = (id: number, genreIds: number[], language = 'en', rating = 7, votes = 500): MovieSummary => ({
+const movie = (id: number, genreIds: number[], language = 'en', rating = 7, votes = 500, media: 'movie' | 'tv' = 'movie'): MovieSummary => ({
+  media,
   id,
   title: `M${id}`,
   year: 2020,
@@ -24,17 +25,17 @@ const raw = (m: MovieSummary) => ({ id: m.id, title: m.title, genre_ids: m.genre
 
 describe('taste', () => {
   const rated: Rated[] = [
-    { id: 1, stars: 5, genreIds: [28], language: 'te', at: 3 },
-    { id: 2, stars: 4, genreIds: [28, 18], language: 'hi', at: 2 },
-    { id: 3, stars: 1, genreIds: [27], language: 'en', at: 1 },
-    { id: 4, stars: 3, genreIds: [35], language: 'en', at: 4 },
+    { media: 'movie', id: 1, stars: 5, genreIds: [28], language: 'te', at: 3 },
+    { media: 'movie', id: 2, stars: 4, genreIds: [28, 18], language: 'hi', at: 2 },
+    { media: 'movie', id: 3, stars: 1, genreIds: [27], language: 'en', at: 1 },
+    { media: 'movie', id: 4, stars: 3, genreIds: [35], language: 'en', at: 4 },
   ];
 
   it('seeds favourites first and a few dislikes, skipping neutral ratings', () => {
     expect(pickSeeds(rated)).toEqual([
-      { id: 1, stars: 5 },
-      { id: 2, stars: 4 },
-      { id: 3, stars: 1 },
+      { media: 'movie' as const, id: 1, stars: 5 },
+      { media: 'movie' as const, id: 2, stars: 4 },
+      { media: 'movie' as const, id: 3, stars: 1 },
     ]);
   });
 
@@ -65,40 +66,63 @@ describe('rankPicks', () => {
 
   it('ranks what several favourites recommend highest and drops what only dislikes recommend', () => {
     const recs = new Map([
-      [1, [b, a, cartoon]],
-      [2, [b, scary]],
-      [3, [scary, movie(99, [27])]],
+      ['1', [b, a, cartoon]],
+      ['2', [b, scary]],
+      ['3', [scary, movie(99, [27])]],
     ]);
     const picks = rankPicks(
       [
-        { id: 1, stars: 5 },
-        { id: 2, stars: 4 },
-        { id: 3, stars: 1 },
+        { media: 'movie' as const, id: 1, stars: 5 },
+        { media: 'movie' as const, id: 2, stars: 4 },
+        { media: 'movie' as const, id: 3, stars: 1 },
       ],
       recs,
       {},
       { kids: false },
     );
     expect(picks[0].id).toBe(11);
-    expect(picks[0].because).toEqual([1, 2]);
+    expect(picks[0].because).toEqual(['1', '2']);
     expect(picks.map((p) => p.id)).not.toContain(99);
     // Recommended by a 4-star but also by the 1-star: pushed out.
     expect(picks.map((p) => p.id)).not.toContain(12);
   });
 
   it('never suggests a seed, and the kids list keeps only family picks', () => {
-    const recs = new Map([[1, [movie(2, [28]), a, cartoon, scary]]]);
+    const recs = new Map([['1', [movie(2, [28]), a, cartoon, scary]]]);
     const seeds = [
-      { id: 1, stars: 5 },
-      { id: 2, stars: 4 },
+      { media: 'movie' as const, id: 1, stars: 5 },
+      { media: 'movie' as const, id: 2, stars: 4 },
     ];
     expect(rankPicks(seeds, recs, {}, { kids: false }).map((p) => p.id)).not.toContain(2);
     expect(rankPicks(seeds, recs, {}, { kids: true }).map((p) => p.id)).toEqual([13]);
   });
 
+  it('keeps a series and a movie with the same id apart', () => {
+    const show = movie(10, [18], 'hi', 8, 500, 'tv');
+    const recs = new Map([
+      ['tv-1', [show, a]],
+      ['1', [movie(2, [35])]],
+    ]);
+    const picks = rankPicks(
+      [
+        { media: 'tv', id: 1, stars: 5 },
+        { media: 'movie', id: 1, stars: 4 },
+      ],
+      recs,
+      {},
+      { kids: false },
+    );
+    expect(picks.map((p) => `${p.media}:${p.id}`)).toEqual(['tv:10', 'movie:10', 'movie:2']);
+    expect(picks[0].because).toEqual(['tv-1']);
+    expect(parseSeeds('tv-1:5,1:4')).toEqual([
+      { media: 'tv', id: 1, stars: 5 },
+      { media: 'movie', id: 1, stars: 4 },
+    ]);
+  });
+
   it('lets taste reorder close calls', () => {
-    const recs = new Map([[1, [movie(20, [35]), movie(21, [28])]]]);
-    const picks = rankPicks([{ id: 1, stars: 5 }], recs, { g28: 1, g35: -1 }, { kids: false });
+    const recs = new Map([['1', [movie(20, [35]), movie(21, [28])]]]);
+    const picks = rankPicks([{ media: 'movie' as const, id: 1, stars: 5 }], recs, { g28: 1, g35: -1 }, { kids: false });
     expect(picks.map((p) => p.id)).toEqual([21, 20]);
   });
 });
@@ -140,7 +164,7 @@ describe('/api/foryou', () => {
     expect(r.status).toBe(200);
     const picks = (r.body as { results: { id: number; because: number[] }[] }).results;
     expect(picks.map((p) => p.id)).toEqual([10, 11]);
-    expect(picks[0].because).toEqual([1]);
+    expect(picks[0].because).toEqual(['1']);
   });
 
   it('rejects malformed input', async () => {

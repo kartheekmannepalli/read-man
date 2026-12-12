@@ -1,6 +1,26 @@
-export type { MovieSummary, MovieDetail, Page, Provider, WatchProviders, CastMember, ListKind, DiscoverSort, Ratings, Verdict, VerdictLevel } from '../../functions/src/types';
+export type {
+  MovieSummary,
+  MovieDetail,
+  MediaType,
+  Page,
+  SearchPage,
+  Provider,
+  WatchProviders,
+  CastMember,
+  CrewMember,
+  SeriesInfo,
+  PersonSummary,
+  PersonDetail,
+  Credit,
+  ListKind,
+  DiscoverSort,
+  Ratings,
+  Verdict,
+  VerdictLevel,
+} from '../../functions/src/types';
+export { titleKey, parseTitleKey } from '../../functions/src/types';
 
-import type { Ratings, VerdictLevel } from '../../functions/src/types';
+import type { MediaType, Ratings, VerdictLevel } from '../../functions/src/types';
 
 /** The outside scores kept on a saved movie, so the list can show them without a request. */
 export interface SavedRatings {
@@ -24,14 +44,16 @@ export function toSavedRatings(r: Ratings): SavedRatings {
   };
 }
 
-export type WatchStatus = 'want' | 'watched';
+/** 'watching' is for series I'm partway through. */
+export type WatchStatus = 'want' | 'watching' | 'watched';
 
 /** Which watchlist a movie is on: mine, or the separate one for the kids. */
 export type ListId = 'mine' | 'kids';
 export const LIST_NAMES: Record<ListId, string> = { mine: 'My list', kids: 'Kids' };
 
-/** One saved movie: users/{uid}/watchlist/{id}. A snapshot of TMDB fields plus my own. */
+/** One saved movie or series: users/{uid}/watchlist/{titleKey}. A snapshot of TMDB fields plus my own. */
 export interface WatchItem {
+  media: MediaType;
   id: number;
   title: string;
   year: number | null;
