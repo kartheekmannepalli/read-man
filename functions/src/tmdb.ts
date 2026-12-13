@@ -14,7 +14,7 @@ import type {
   PersonSummary,
   Provider,
   SearchPage,
-  WatchProviders,
+  RegionalOffers,
 } from './types';
 import { MOVIE_TO_TV, normalizeTvGenres, TV_TO_MOVIE } from './genres';
 
@@ -210,22 +210,24 @@ function providers(list: RawProvider[] | undefined): Provider[] {
     .map((p) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path ?? null }));
 }
 
-export function toDetail(raw: RawDetail, media: MediaType, region: string): Omit<MovieDetail, 'ratings'> {
+export function toDetail(raw: RawDetail, media: MediaType, region: string, watchRegions: string[] = [region]): Omit<MovieDetail, 'ratings'> {
   const tv = media === 'tv';
   const videos = (raw.videos?.results ?? []).filter((v) => v.site === 'YouTube');
   const trailer =
     videos.find((v) => v.type === 'Trailer' && v.official) ?? videos.find((v) => v.type === 'Trailer') ?? videos.find((v) => v.type === 'Teaser') ?? null;
 
-  const offers = raw['watch/providers']?.results?.[region];
-  const watch: WatchProviders | null = offers
-    ? {
-        link: offers.link ?? null,
-        stream: providers(offers.flatrate),
-        free: providers([...(offers.free ?? []), ...(offers.ads ?? [])]),
-        rent: providers(offers.rent),
-        buy: providers(offers.buy),
-      }
-    : null;
+  // TMDB returns every country's offers in one response, so extra countries cost no extra calls.
+  const watch: RegionalOffers[] = watchRegions.map((r) => {
+    const offers = raw['watch/providers']?.results?.[r];
+    return {
+      region: r,
+      link: offers?.link ?? null,
+      stream: providers(offers?.flatrate),
+      free: providers([...(offers?.free ?? []), ...(offers?.ads ?? [])]),
+      rent: providers(offers?.rent),
+      buy: providers(offers?.buy),
+    };
+  });
 
   let cert: string | null;
   if (tv) {
@@ -260,7 +262,7 @@ export function toDetail(raw: RawDetail, media: MediaType, region: string): Omit
     trailer: trailer ? { key: trailer.key, name: trailer.name } : null,
     directors,
     cast,
-    providers: watch,
+    watch,
     region,
     recommendations: (raw.recommendations?.results ?? []).slice(0, 16).map((r) => toSummary(r, media)),
     series: tv
@@ -364,12 +366,12 @@ export class Tmdb {
     return value;
   }
 
-  async title(media: MediaType, id: number, region: string): Promise<Omit<MovieDetail, 'ratings'>> {
+  async title(media: MediaType, id: number, region: string, watchRegions: string[] = [region]): Promise<Omit<MovieDetail, 'ratings'>> {
     const append =
       media === 'tv'
         ? 'videos,aggregate_credits,watch/providers,content_ratings,recommendations,external_ids'
         : 'videos,credits,watch/providers,release_dates,recommendations';
-    return toDetail(await this.get<RawDetail>(`/${media}/${id}`, { append_to_response: append }), media, region);
+    return toDetail(await this.get<RawDetail>(`/${media}/${id}`, { append_to_response: append }), media, region, watchRegions);
   }
 
   async person(id: number): Promise<PersonDetail> {

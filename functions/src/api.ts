@@ -52,6 +52,13 @@ function region(v: unknown): string {
   return v.toUpperCase();
 }
 
+/** Countries for "where to watch": a comma list, the certification country when absent. */
+function regions(v: unknown, fallback: string): string[] {
+  if (v === undefined || v === '') return [fallback];
+  if (typeof v !== 'string' || !/^[A-Za-z]{2}(,[A-Za-z]{2}){0,3}$/.test(v)) throw new HttpError(400, 'watch must be up to four two-letter country codes, comma separated.');
+  return [...new Set(v.toUpperCase().split(','))];
+}
+
 function media(v: unknown, { all, fallback }: { all: boolean; fallback: MediaType | 'all' }): MediaType | 'all' {
   if (v === undefined || v === '') return fallback;
   if (v === 'all' && all) return 'all';
@@ -110,7 +117,8 @@ export async function handleApi(req: Request, res: Response, deps: ApiDeps): Pro
       body = { results: rankPicks(seeds, new Map(ok), taste, { kids: q.kids === '1' }) };
       maxAge = MAX_AGE.list;
     } else if ((m = /^\/(movie|tv)\/(\d+)$/.exec(path))) {
-      const title = await deps.tmdb.title(m[1] as MediaType, intParam(m[2], { min: 1, max: 1e9 }), region(q.region));
+      const r = region(q.region);
+      const title = await deps.tmdb.title(m[1] as MediaType, intParam(m[2], { min: 1, max: 1e9 }), r, regions(q.watch, r));
       body = { ...title, ratings: await deps.omdb.ratings(title.imdbId, title) };
       maxAge = MAX_AGE.movie;
     } else if ((m = /^\/person\/(\d+)$/.exec(path))) {

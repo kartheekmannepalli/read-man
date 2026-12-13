@@ -56,7 +56,9 @@ export const api = {
     get<Page<MovieSummary>>(
       `/api/discover?${qs({ media: o.media ?? 'movie', lang: o.languages.join(','), genre: o.genre, sort: o.sort ?? 'popular', page: o.page ?? 1, kids: o.kids ? 1 : undefined })}`,
     ),
-  title: (media: MediaType, id: number, region: string) => get<MovieDetail>(`/api/${media}/${id}?${qs({ region })}`),
+  /** `watch` lists the countries for "where to watch"; it defaults to `region`. */
+  title: (media: MediaType, id: number, region: string, watch?: string[]) =>
+    get<MovieDetail>(`/api/${media}/${id}?${qs({ region, watch: watch?.join(',') })}`),
   person: (id: number) => get<PersonDetail>(`/api/person/${id}`),
   forYou: (seeds: Seed[], taste: Taste, kids: boolean) =>
     get<{ results: Pick[] }>(`/api/foryou?${qs({ seeds: encodeSeeds(seeds), taste: encodeTaste(taste), kids: kids ? 1 : undefined })}`),

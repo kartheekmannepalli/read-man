@@ -65,6 +65,11 @@ export interface WatchProviders {
   buy: Provider[];
 }
 
+/** One country's offers. Every requested country is listed, with empty lists where nothing is offered. */
+export interface RegionalOffers extends WatchProviders {
+  region: string;
+}
+
 export interface CastMember {
   id: number;
   name: string;
@@ -101,7 +106,9 @@ export interface MovieDetail extends MovieSummary {
   /** Directors of a movie, creators of a series. */
   directors: CrewMember[];
   cast: CastMember[];
-  providers: WatchProviders | null;
+  /** Where to watch, per requested country, in the order asked for. */
+  watch: RegionalOffers[];
+  /** Country the certification is for. */
   region: string;
   recommendations: MovieSummary[];
   /** Null for movies. */

@@ -1732,6 +1732,21 @@ a.score:hover {
   font-weight: 700;
   margin: 0 0 8px;
 }
+.watch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.watch-head h3 {
+  margin: 0;
+}
+.watch-none {
+  opacity: 0.6;
+  font-weight: 500;
+}
 .watch-list {
   list-style: none;
   margin: 0;

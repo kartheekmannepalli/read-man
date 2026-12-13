@@ -96,6 +96,8 @@ describe('api', () => {
       ['/api/list/nope', {}],
       ['/api/movie/abc', {}],
       ['/api/movie/1', { region: 'USA' }],
+      ['/api/movie/1', { watch: 'US,IN,GB,CA,AU' }],
+      ['/api/movie/1', { watch: 'US;IN' }],
       ['/api/discover', { lang: 'hindi' }],
       ['/api/discover', { sort: 'random' }],
       ['/api/discover', { media: 'all' }],
@@ -173,8 +175,10 @@ describe('toDetail', () => {
     expect(d.directors).toEqual([{ id: 5, name: 'D' }]);
     expect(d.series).toBeNull();
     expect(d.cast.map((c) => c.name)).toEqual(['A', 'B']);
-    expect(d.providers?.stream.map((p) => p.name)).toEqual(['P', 'N']);
-    expect(toDetail({ id: 1 }, 'movie', 'IN').providers).toBeNull();
+    expect(d.watch.map((w) => [w.region, w.stream.map((p) => p.name)])).toEqual([['US', ['P', 'N']]]);
+    // Countries without offers are still listed, so the page can say so.
+    const both = toDetail({ id: 1, 'watch/providers': { results: { US: { flatrate: [{ provider_id: 8, provider_name: 'N' }] } } } }, 'movie', 'US', ['IN', 'US']);
+    expect(both.watch.map((w) => [w.region, w.stream.length, w.link])).toEqual([['IN', 0, null], ['US', 1, null]]);
   });
 });
 

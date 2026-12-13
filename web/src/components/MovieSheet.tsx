@@ -3,7 +3,7 @@ import { api, img } from '../api';
 import { useAsync } from '../hooks';
 import { categoryHue, defaultCategory, GENRES, genreNames } from '../genres';
 import { languageName } from '../languages';
-import { usePrefs, REGIONS } from '../prefs';
+import { usePrefs, REGIONS, watchRegions } from '../prefs';
 import {
   LIST_NAMES,
   titleKey,
@@ -67,7 +67,7 @@ export function MovieSheet({ movie, onBack, onClose, canGoBack }: { movie: Movie
   const tv = movie.media === 'tv';
   const list: ListId = saved?.list ?? target;
   const other: ListId = list === 'kids' ? 'mine' : 'kids';
-  const detail = useAsync(() => api.title(movie.media, movie.id, region), [movie.media, movie.id, region]);
+  const detail = useAsync(() => api.title(movie.media, movie.id, region, watchRegions(region)), [movie.media, movie.id, region]);
   const d = detail.status === 'ok' ? detail.value : null;
   const panel = useRef<HTMLDivElement>(null);
 
@@ -355,17 +355,41 @@ function Score({ label, value, sub, href, className, icon }: { label: string; va
 
 const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact' }).format(n);
 
-/** Google-style: a row per service with how you can watch it, linking straight to the service. */
+const regionName = (code: string) => REGIONS.find((r) => r.code === code)?.name ?? code;
+
+/** Google-style: a row per service with how you can watch it, linking straight to the service. One tab per country. */
 function WhereToWatch({ d }: { d: MovieDetail }) {
+  const byRegion = d.watch.map((w) => ({ ...w, rows: offers(w) }));
+  // Open on the first country (chosen one first) that has it at all.
+  const [picked, setPicked] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const regionName = REGIONS.find((r) => r.code === d.region)?.name ?? d.region;
-  const rows = offers(d.providers);
+  const current = byRegion.find((w) => w.region === picked) ?? byRegion.find((w) => w.rows.length) ?? byRegion[0];
+  if (!current) return null;
+  const { rows } = current;
+  const anywhere = byRegion.some((w) => w.rows.length);
   const shown = all ? rows : rows.slice(0, 4);
   return (
     <section className="watch" aria-label="Where to watch">
-      <h3>
-        Where to watch <span className="muted">in {regionName}</span>
-      </h3>
+      <div className="watch-head">
+        <h3>Where to watch</h3>
+        {byRegion.length > 1 && anywhere && (
+          <div className="segmented small" role="radiogroup" aria-label="Country">
+            {byRegion.map((w) => (
+              <button
+                key={w.region}
+                role="radio"
+                aria-checked={w === current}
+                className={w === current ? 'is-on' : ''}
+                title={regionName(w.region)}
+                onClick={() => (setPicked(w.region), setAll(false))}
+              >
+                {w.region === 'US' ? 'US' : regionName(w.region)}
+                {!w.rows.length && <span className="watch-none"> · none</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {rows.length ? (
         <>
           <ul className="watch-list">
@@ -391,8 +415,8 @@ function WhereToWatch({ d }: { d: MovieDetail }) {
               </button>
             )}
             <span>
-              Availability from{' '}
-              <a href={d.providers?.link ?? 'https://www.justwatch.com'} target="_blank" rel="noreferrer">
+              {regionName(current.region)} availability from{' '}
+              <a href={current.link ?? 'https://www.justwatch.com'} target="_blank" rel="noreferrer">
                 JustWatch
               </a>
               .
@@ -400,7 +424,10 @@ function WhereToWatch({ d }: { d: MovieDetail }) {
           </p>
         </>
       ) : (
-        <p className="muted">Not streaming, renting or selling in {regionName} right now. You can change the region in Settings.</p>
+        <p className="muted">
+          Not streaming, renting or selling in {anywhere ? regionName(current.region) : byRegion.map((w) => regionName(w.region)).join(' or ')} right
+          now.
+        </p>
       )}
     </section>
   );

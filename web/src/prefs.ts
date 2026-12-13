@@ -20,6 +20,10 @@ export const REGIONS: { code: string; name: string }[] = [
 ];
 
 const KEY = 'reelist-prefs';
+/** "Where to watch" always covers India and the US, starting with the chosen country. */
+const ALSO_WATCH_IN = ['IN', 'US'];
+export const watchRegions = (region: string) => [...new Set([region, ...ALSO_WATCH_IN])];
+
 const DEFAULTS: Prefs = { theme: 'system', region: guessRegion() };
 
 function guessRegion(): string {

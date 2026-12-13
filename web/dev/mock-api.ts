@@ -93,7 +93,7 @@ function page<T>(results: T[], p: number): Page<T> {
   return { page: p, totalPages: Math.max(1, Math.ceil(results.length / per)), totalResults: results.length, results: results.slice((p - 1) * per, p * per) };
 }
 
-function detail(row: Row, region: string): MovieDetail {
+function detail(row: Row, region: string, watchRegions: string[]): MovieDetail {
   const s = summary(row);
   const key = titleKey(s);
   const tv = s.media === 'tv';
@@ -115,21 +115,19 @@ function detail(row: Row, region: string): MovieDetail {
     trailer: { key: 'dQw4w9WgXcQ', name: 'Trailer' },
     directors: crew.length ? crew : [{ id: 999, name: tv ? 'Some Creator' : 'Some Director' }],
     cast: cast.length ? cast : ['Lead Actor', 'Second Lead', 'Supporting'].map((name, i) => ({ id: 900 + i, name, character: `Role ${i + 1}`, profile: null })),
-    providers: {
-      link: 'https://www.themoviedb.org',
-      stream: [
-        { id: 8, name: 'Netflix', logo: null },
-        { id: 119, name: 'Prime Video', logo: null },
-      ],
-      free: [{ id: 232, name: 'Zee5', logo: null }],
-      rent: tv ? [] : [{ id: 3, name: 'Google Play Movies', logo: null }],
-      buy: tv
-        ? []
-        : [
-            { id: 3, name: 'Google Play Movies', logo: null },
-            { id: 2, name: 'Apple TV', logo: null },
-          ],
-    },
+    // India has everything; the US has the English titles only, so both tabs get exercised.
+    watch: watchRegions.map((r) =>
+      r === 'IN' || row[4] === 'en'
+        ? {
+            region: r,
+            link: 'https://www.themoviedb.org',
+            stream: r === 'IN' ? [{ id: 8, name: 'Netflix', logo: null }, { id: 2336, name: 'JioHotstar', logo: null }] : [{ id: 8, name: 'Netflix', logo: null }, { id: 15, name: 'Hulu', logo: null }],
+            free: r === 'IN' ? [{ id: 232, name: 'Zee5', logo: null }] : [],
+            rent: tv ? [] : [{ id: 3, name: 'Google Play Movies', logo: null }],
+            buy: tv ? [] : [{ id: 2, name: 'Apple TV', logo: null }],
+          }
+        : { region: r, link: null, stream: [], free: [], rent: [], buy: [] },
+    ),
     region,
     recommendations: similar(row),
     series: tv
@@ -227,7 +225,7 @@ export function mockApi(): Plugin {
         }
         if ((m = /^\/(movie|tv)\/(\d+)$/.exec(url.pathname))) {
           const row = byKey(titleKey({ media: m[1] as MediaType, id: Number(m[2]) }));
-          return row ? send(200, detail(row, q.get('region') || 'US')) : send(404, { error: 'TMDB has no such title or person.' });
+          return row ? send(200, detail(row, q.get('region') || 'US', (q.get('watch') || q.get('region') || 'US').split(','))) : send(404, { error: 'TMDB has no such title or person.' });
         }
         if ((m = /^\/person\/(\d+)$/.exec(url.pathname))) {
           const row = PEOPLE.find((r) => r[0] === Number(m![1]));
