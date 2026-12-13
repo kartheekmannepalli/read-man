@@ -91,3 +91,15 @@ export const ExternalIcon = (p: P) => (
     <path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
   </svg>
 );
+/** A grid whose cells shrink with the size: 2×2 large, 3×3 medium, 4×4 small. */
+export const CardSizeIcon = ({ cells = 2, ...p }: P & { cells?: number }) => {
+  const gap = 2;
+  const cell = (18 - gap * (cells - 1)) / cells;
+  return (
+    <svg {...base(p)} strokeWidth={0} fill="currentColor">
+      {Array.from({ length: cells * cells }, (_, i) => (
+        <rect key={i} x={3 + (i % cells) * (cell + gap)} y={3 + Math.floor(i / cells) * (cell + gap)} width={cell} height={cell} rx={cells > 3 ? 0.8 : 1.5} />
+      ))}
+    </svg>
+  );
+};

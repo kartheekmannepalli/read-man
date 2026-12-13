@@ -8,7 +8,8 @@ import { Watchlist } from './screens/Watchlist';
 import { MovieSheet } from './components/MovieSheet';
 import { PersonSheet } from './components/PersonSheet';
 import { Settings } from './components/Settings';
-import { CompassIcon, ListIcon, SearchIcon, SettingsIcon } from './components/Icons';
+import { CARD_SIZES, setPrefs, usePrefs, type CardSize } from './prefs';
+import { CardSizeIcon, CompassIcon, ListIcon, SearchIcon, SettingsIcon } from './components/Icons';
 
 type Tab = 'list' | 'discover';
 interface User {
@@ -150,6 +151,7 @@ function Shell({ user }: { user: User }) {
           </button>
         </nav>
         <div className="topbar-actions">
+          <CardSizeButton />
           {tab === 'list' && (
             <button className="icon-btn" onClick={() => go('discover', true)} aria-label="Search movies">
               <SearchIcon />
@@ -254,5 +256,24 @@ function SignIn() {
         {err && <p className="error-note">{err}</p>}
       </div>
     </div>
+  );
+}
+
+const SIZE_LABEL: Record<CardSize, string> = { large: 'Large', medium: 'Medium', small: 'Small' };
+const SIZE_CELLS: Record<CardSize, number> = { large: 2, medium: 3, small: 4 };
+
+/** Cycles poster size: large → medium → small. The icon shows the current size. */
+function CardSizeButton() {
+  const { cards } = usePrefs();
+  const next = CARD_SIZES[(CARD_SIZES.indexOf(cards) + 1) % CARD_SIZES.length];
+  return (
+    <button
+      className="icon-btn"
+      onClick={() => setPrefs({ cards: next })}
+      aria-label={`Poster size: ${SIZE_LABEL[cards]}. Switch to ${SIZE_LABEL[next]}`}
+      title={`Poster size: ${SIZE_LABEL[cards]}`}
+    >
+      <CardSizeIcon cells={SIZE_CELLS[cards]} />
+    </button>
   );
 }

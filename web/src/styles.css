@@ -633,12 +633,12 @@ code {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 30vw), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), var(--grid-min, 30vw)), 1fr));
   gap: 22px 14px;
 }
 @media (max-width: 420px) {
   .grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(var(--phone-cols, 3), 1fr);
     gap: 16px 10px;
   }
 }
@@ -2026,4 +2026,101 @@ button.cast:hover .cast-name {
 }
 .person-grid {
   margin-bottom: 20px;
+}
+
+/* ---------- poster sizes (large is the default above) ---------- */
+:root[data-cards='medium'] {
+  --card-w: 116px;
+  --grid-min: 22vw;
+  --phone-cols: 4;
+}
+:root[data-cards='small'] {
+  --card-w: 88px;
+  --grid-min: 17vw;
+  --phone-cols: 5;
+}
+@media (min-width: 700px) {
+  :root[data-cards='medium'] {
+    --card-w: 132px;
+  }
+  :root[data-cards='small'] {
+    --card-w: 96px;
+  }
+}
+@media (min-width: 1200px) {
+  :root[data-cards='medium'] {
+    --card-w: 146px;
+  }
+  :root[data-cards='small'] {
+    --card-w: 108px;
+  }
+}
+:root[data-cards] .grid {
+  gap: 18px 10px;
+}
+:root[data-cards] .shelf-row {
+  gap: 10px;
+}
+:root[data-cards] .card-title {
+  font-size: 13px;
+}
+:root[data-cards] .card-sub {
+  font-size: 11.5px;
+}
+:root[data-cards] .badge,
+:root[data-cards] .verdict-pill,
+:root[data-cards] .watched-mark {
+  top: 6px;
+  height: 19px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+:root[data-cards] .badge-series {
+  top: 29px;
+}
+:root[data-cards] .verdict-pill,
+:root[data-cards] .watched-mark {
+  top: auto;
+  bottom: 6px;
+}
+:root[data-cards] .badge-rating,
+:root[data-cards] .badge-series,
+:root[data-cards] .verdict-pill {
+  left: 6px;
+}
+:root[data-cards] .badge-lang {
+  right: 6px;
+}
+:root[data-cards] .watched-mark {
+  right: 6px;
+}
+:root[data-cards] .quick {
+  width: 28px;
+  height: 28px;
+  top: calc(150cqw - 34px);
+  right: 6px;
+}
+/* Small: only what fits on a thumbnail — rating, title, year. */
+:root[data-cards='small'] .badge-lang,
+:root[data-cards='small'] .verdict-pill,
+:root[data-cards='small'] .mark-text,
+:root[data-cards='small'] .card-note,
+:root[data-cards='small'] .mini-score {
+  display: none;
+}
+:root[data-cards='small'] .badge-series {
+  top: 6px;
+  left: auto;
+  right: 6px;
+}
+:root[data-cards='small'] .card-title {
+  font-size: 12px;
+  -webkit-line-clamp: 1;
+}
+:root[data-cards='small'] .card-meta {
+  padding-top: 6px;
+}
+:root[data-cards='small'] .poster-fallback {
+  font-size: 11px;
+  padding: 8px;
 }

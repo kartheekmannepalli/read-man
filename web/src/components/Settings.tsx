@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { MOCK } from '../api';
-import { REGIONS, setPrefs, usePrefs, type Theme } from '../prefs';
+import { CARD_SIZES, REGIONS, setPrefs, usePrefs, type Theme } from '../prefs';
 import { CloseIcon } from './Icons';
 
 export function Settings({ user, onClose }: { user: { name: string | null; email: string | null }; onClose: () => void }) {
@@ -27,6 +27,17 @@ export function Settings({ user, onClose }: { user: { name: string | null; email
               {(['system', 'dark', 'light'] as Theme[]).map((t) => (
                 <button key={t} className={prefs.theme === t ? 'is-on' : ''} onClick={() => setPrefs({ theme: t })}>
                   {t[0].toUpperCase() + t.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="setting">
+            <span className="label">Poster size</span>
+            <div className="segmented">
+              {CARD_SIZES.map((c) => (
+                <button key={c} className={prefs.cards === c ? 'is-on' : ''} onClick={() => setPrefs({ cards: c })}>
+                  {c[0].toUpperCase() + c.slice(1)}
                 </button>
               ))}
             </div>

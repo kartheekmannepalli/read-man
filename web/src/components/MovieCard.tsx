@@ -57,7 +57,7 @@ export function MovieCard({ movie, style, note }: { movie: MovieSummary | WatchI
           )}
           {saved?.status === 'watching' && (
             <span className="watched-mark is-watching">
-              <PlayIcon size={11} /> Watching
+              <PlayIcon size={11} /> <span className="mark-text">Watching</span>
             </span>
           )}
           {saved?.status === 'watched' && (
@@ -68,7 +68,7 @@ export function MovieCard({ movie, style, note }: { movie: MovieSummary | WatchI
                 </>
               ) : (
                 <>
-                  <EyeIcon size={14} /> Watched
+                  <EyeIcon size={14} /> <span className="mark-text">Watched</span>
                 </>
               )}
             </span>
